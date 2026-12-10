@@ -243,14 +243,14 @@ func ProcessCodeChange(p scm.Provider, eventInfo webhook.EventInfo, devMode bool
 		appSyncStatus := a.ArgoApp.Status.Sync.Status
 		appHealthStatus := a.ArgoApp.Status.Health.Status
 		appHealthMsg := a.ArgoApp.Status.Health.Message
-		// appNs := a.ArgoApp.ObjectMeta.Namespance
+		appNs := a.ArgoApp.Namespace
 		if a.WarnStr != "" {
 			log.Trace().Msgf("%s has WarnStr %s", appName, a.WarnStr)
 			errorCount++
 			// fatal: ErrStr renders as a red [!CAUTION] alert and this app
 			// contributes no diffs
 			_ = cMarkdown.AppMarkdown(comment.AppMarkdownOpts{
-				Name: appName, ErrStr: a.WarnStr,
+				Name: appName, Namespace: appNs, ErrStr: a.WarnStr,
 				SyncStatus: appSyncStatus, HealthStatus: appHealthStatus, HealthMsg: appHealthMsg,
 			})
 			if firstError == "" {
@@ -266,7 +266,7 @@ func ProcessCodeChange(p scm.Provider, eventInfo webhook.EventInfo, devMode bool
 				// an invalid annotation is advisory too: it joins this app's notice
 				policy, annotationWarnings := ignorableCfg.ForApp(a.ArgoApp.GetAnnotations())
 				appMarkdown := cMarkdown.AppMarkdown(comment.AppMarkdownOpts{
-					Name: appName, NoticeStr: joinNotice(a.NoticeStr, annotationWarnings),
+					Name: appName, Namespace: appNs, NoticeStr: joinNotice(a.NoticeStr, annotationWarnings),
 					SyncStatus: appSyncStatus, HealthStatus: appHealthStatus, HealthMsg: appHealthMsg,
 				})
 				for _, ar := range a.ChangedResources {
