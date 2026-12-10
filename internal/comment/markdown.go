@@ -3,6 +3,7 @@ package comment
 import (
 	"fmt"
 	"html"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -325,6 +326,11 @@ func (r resourceMarkdown) render(open bool) string {
 
 type ArgoAppMarkdown struct {
 	AppName string
+	// AppNamespace is the Application resource's own namespace (not its
+	// destination namespace). It places the ArgoCD UI link; empty leaves the
+	// namespace out of the link, so ArgoCD resolves it to its control-plane
+	// namespace.
+	AppNamespace string
 	// ErrStr is fatal: this application's diff failed, so there are no
 	// trustworthy resources to show. Renders as a red [!CAUTION] alert.
 	ErrStr string
@@ -356,7 +362,9 @@ type CommentMarkdown struct {
 // transpose - and confusing ErrStr with NoticeStr inverts the severity a reader
 // sees.
 type AppMarkdownOpts struct {
-	Name         string
+	Name string
+	// Namespace is the Application resource's namespace (metadata.namespace)
+	Namespace    string
 	ErrStr       string
 	NoticeStr    string
 	SyncStatus   string
@@ -374,6 +382,7 @@ func (c *CommentMarkdown) AppMarkdown(o AppMarkdownOpts) *ArgoAppMarkdown {
 	a := &ArgoAppMarkdown{
 		dialect:      c.dialect(),
 		AppName:      o.Name,
+		AppNamespace: o.Namespace,
 		ErrStr:       truncateNotice(o.ErrStr),
 		NoticeStr:    truncateNotice(o.NoticeStr),
 		SyncStatus:   o.SyncStatus,
@@ -384,11 +393,19 @@ func (c *CommentMarkdown) AppMarkdown(o AppMarkdownOpts) *ArgoAppMarkdown {
 	return a
 }
 
+// url is the application's page in the ArgoCD UI. It follows the UI's own
+// getAppUrl(): /applications/<namespace>/<name>, or /applications/<name> when
+// the namespace is unknown - ArgoCD resolves that form to its control-plane
+// namespace, whatever it is called.
 func (a ArgoAppMarkdown) url() string {
 	if argocdUiUrl == "" {
 		return ""
 	}
-	return fmt.Sprintf("%s/applications/argocd/%s", argocdUiUrl, a.AppName)
+	base := strings.TrimSuffix(argocdUiUrl, "/")
+	if a.AppNamespace == "" {
+		return fmt.Sprintf("%s/applications/%s", base, url.PathEscape(a.AppName))
+	}
+	return fmt.Sprintf("%s/applications/%s/%s", base, url.PathEscape(a.AppNamespace), url.PathEscape(a.AppName))
 }
 
 // summaryLine is the one-line <summary> for an application: its name, what

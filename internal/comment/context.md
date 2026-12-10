@@ -172,7 +172,10 @@ limit  := budget - splitReserve
   truncation notice as diff text. `truncTailReserve` holds the room for it.
 - Every body is self-contained: balanced `<details>` tags and an even number of code fences. A
   mid-application split closes the app block before the continuation marker.
-- `ARGOCD_UI_BASE_URL` adds a link to each app; the app path is hardcoded to `/applications/argocd/`.
+- `ARGOCD_UI_BASE_URL` adds a link to each app: `/applications/<namespace>/<name>`, using the
+  Application's own namespace (`AppMarkdownOpts.Namespace`). An empty namespace drops that segment
+  (`/applications/<name>`), which ArgoCD resolves to its control-plane namespace - the same rule as
+  the ArgoCD UI's `getAppUrl()`.
 
 ## Tests
 
