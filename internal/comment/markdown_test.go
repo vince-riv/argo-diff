@@ -718,3 +718,50 @@ func TestIgnorableCollapse(t *testing.T) {
 		}
 	})
 }
+
+func TestAppURL(t *testing.T) {
+	tests := []struct {
+		name, base, ns, app, want string
+	}{
+		{"no base URL", "", "my-namespace", "my-app", ""},
+		{"namespace set", "https://argocd.example", "my-namespace", "my-app", "https://argocd.example/applications/my-namespace/my-app"},
+		{"control-plane namespace", "https://argocd.example", "argocd", "my-app", "https://argocd.example/applications/argocd/my-app"},
+		{"empty namespace drops the segment", "https://argocd.example", "", "my-app", "https://argocd.example/applications/my-app"},
+		{"trailing slash on base", "https://argocd.example/", "ns", "my-app", "https://argocd.example/applications/ns/my-app"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			setUiURL(t, tt.base)
+			a := ArgoAppMarkdown{AppName: tt.app, AppNamespace: tt.ns}
+			if got := a.url(); got != tt.want {
+				t.Errorf("url() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+// TestAppURLRendersNamespace checks every place the link is rendered - the
+// index table, the app's <details> block and the error alert - carries the
+// Application's namespace, not a hardcoded one.
+func TestAppURLRendersNamespace(t *testing.T) {
+	setUiURL(t, "https://argocd.example")
+	t.Setenv("ARGO_DIFF_COMMENT_INDEX_COUNT", "-1")
+	c := CommentMarkdown{}
+	ok := c.AppMarkdown(AppMarkdownOpts{Name: "good", Namespace: "team-a", SyncStatus: "Synced", HealthStatus: "Healthy"})
+	ok.AddResourceDiff("apps", "Deployment", "web", "prod", "-a\n+b\n")
+	_ = c.AppMarkdown(AppMarkdownOpts{Name: "bad", Namespace: "team-b", ErrStr: "boom", SyncStatus: "Synced", HealthStatus: "Healthy"})
+	body := strings.Join(c.String(), "\n")
+	for _, want := range []string{
+		"[good](https://argocd.example/applications/team-a/good)",
+		"[Open in ArgoCD ↗](https://argocd.example/applications/team-a/good)",
+		"[bad](https://argocd.example/applications/team-b/bad)",
+		"[Open in ArgoCD ↗](https://argocd.example/applications/team-b/bad)",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("body missing %q:\n%s", want, body)
+		}
+	}
+	if strings.Contains(body, "/applications/argocd/") {
+		t.Errorf("body still links the hardcoded argocd namespace:\n%s", body)
+	}
+}
