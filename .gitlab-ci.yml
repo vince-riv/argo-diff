@@ -8,7 +8,7 @@
 #   SYNC_MODE    "reset" (default): force GitLab main to equal GitHub main
 #                "merge": merge GitHub main into GitLab main (fails on conflicts)
 sync-from-github:
-  image: alpine:latest@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+  image: alpine:latest@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
   resource_group: github-sync
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule"
