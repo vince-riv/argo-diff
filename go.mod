@@ -10,7 +10,7 @@ require (
 	github.com/google/go-github/v93 v93.0.0
 	github.com/rs/zerolog v1.35.1
 	github.com/spf13/pflag v1.1.0
-	gitlab.com/gitlab-org/api/client-go/v3 v3.62.0
+	gitlab.com/gitlab-org/api/client-go/v3 v3.65.0
 	k8s.io/apimachinery v0.37.4
 	sigs.k8s.io/yaml v1.6.0
 )
@@ -32,7 +32,7 @@ require (
 	go.yaml.in/yaml/v2 v2.4.4 // indirect
 	golang.org/x/net v0.62.0 // indirect
 	golang.org/x/oauth2 v0.38.0 // indirect
-	golang.org/x/sys v0.49.0 // indirect
+	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/text v0.43.0 // indirect
 	golang.org/x/time v0.16.0 // indirect
 	gopkg.in/inf.v0 v0.9.1 // indirect
