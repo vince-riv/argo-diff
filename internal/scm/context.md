@@ -74,7 +74,9 @@ primitives. In order:
 request can arrive seconds apart. `ProcessCodeChange()` therefore calls `StartRun()` first and posts
 through `Run.PostComments()`, which lets one run post at a time (so the second edits the first one's
 comment instead of creating a duplicate) and skips a run when one that started later has already
-posted. A run that posts nothing because its sha is not HEAD does not count as posted. This covers
+posted. A run that posts nothing because its sha is not HEAD does not count as posted; one that fails
+partway does. The time budget starts after the wait, so a slow run ahead can't make a newer one give
+up. This covers
 comments only, not commit statuses, and only within one process: several replicas, or separate
 GitHub Actions runs, can still race.
 

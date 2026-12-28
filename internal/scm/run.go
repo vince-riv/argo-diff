@@ -2,8 +2,8 @@ package scm
 
 import (
 	"context"
-	"fmt"
 	"sync"
+	"time"
 
 	"github.com/rs/zerolog/log"
 )
@@ -13,9 +13,10 @@ import (
 // (eg: when a whole GitHub stack is pushed), so runs coordinate their comments
 // through it. Coordination is within this process only.
 type Run struct {
-	key   runKey
-	seq   uint64 // start order among the change request's overlapping runs
-	state *runState
+	provider Provider
+	key      runKey
+	seq      uint64 // start order among the change request's overlapping runs
+	state    *runState
 }
 
 type runKey struct {
@@ -29,8 +30,10 @@ type runState struct {
 	refs    int    // runs between StartRun() and Done(); guarded by runsMu
 	lastSeq uint64 // seq of the newest run; guarded by runsMu
 
-	posting   chan struct{} // semaphore of one, held while posting comments
-	postedSeq uint64        // newest run that posted; guarded by posting
+	// posting is held (by a send) while posting comments. A channel rather than
+	// a mutex, so tests can wait on it under testing/synctest's fake clock.
+	posting   chan struct{}
+	postedSeq uint64 // newest run that posted; guarded by posting
 }
 
 var (
@@ -40,8 +43,8 @@ var (
 
 // StartRun registers a run for a change request. Call it when the run starts,
 // since that order decides which result is newer, and call Done() at the end.
-func StartRun(provider string, repo RepoRef, num int) *Run {
-	key := runKey{provider: provider, repo: repo, num: num}
+func StartRun(p Provider, repo RepoRef, num int) *Run {
+	key := runKey{provider: p.Name(), repo: repo, num: num}
 	runsMu.Lock()
 	defer runsMu.Unlock()
 	st := runs[key]
@@ -51,7 +54,7 @@ func StartRun(provider string, repo RepoRef, num int) *Run {
 	}
 	st.refs++
 	st.lastSeq++
-	return &Run{key: key, seq: st.lastSeq, state: st}
+	return &Run{provider: p, key: key, seq: st.lastSeq, state: st}
 }
 
 // Done ends the run. The shared state is dropped with the last overlapping run.
@@ -69,25 +72,27 @@ func (r *Run) Done() {
 // before it and edits them, rather than creating duplicates. It does nothing
 // when a run that started later has already posted, so a slow run can't
 // overwrite a newer result.
-func (r *Run) PostComments(ctx context.Context, c Commenter, sha string, bodies []string) ([]Comment, error) {
-	select {
-	case r.state.posting <- struct{}{}:
-		defer func() { <-r.state.posting }()
-	case <-ctx.Done():
-		err := fmt.Errorf("gave up waiting for another run to comment on %s#%d: %w", r.key.repo, r.key.num, ctx.Err())
-		log.Error().Err(err).Msg("Failed to post comments")
-		return nil, err
-	}
+//
+// budget limits the API calls, not the wait: it starts once it is this run's
+// turn, so a slow run ahead can't use up the time of a newer one. The wait is
+// bounded because every run ahead has a budget too.
+func (r *Run) PostComments(budget time.Duration, sha string, bodies []string) ([]Comment, error) {
+	r.state.posting <- struct{}{}
+	defer func() { <-r.state.posting }()
 	if r.seq < r.state.postedSeq {
 		log.Info().Msgf("A newer run has already commented on %s#%d - skipping comment", r.key.repo, r.key.num)
 		return nil, nil
 	}
-	if !isHead(ctx, c, r.key.repo, r.key.num, sha) {
+	ctx, cancel := context.WithTimeout(context.Background(), budget)
+	defer cancel()
+	if !isHead(ctx, r.provider, r.key.repo, r.key.num, sha) {
 		log.Info().Msgf("%s is not HEAD for %s#%d - skipping comment", sha, r.key.repo, r.key.num)
 		return nil, nil
 	}
-	res, err := postToHead(ctx, c, r.key.repo, r.key.num, bodies)
-	if err == nil {
+	res, err := postToHead(ctx, r.provider, r.key.repo, r.key.num, bodies)
+	// a run that failed partway has still written some comments, and an older
+	// run must not replace those
+	if err == nil || len(res) > 0 {
 		r.state.postedSeq = r.seq
 	}
 	return res, err

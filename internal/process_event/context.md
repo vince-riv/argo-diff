@@ -50,6 +50,8 @@ into an exit code.
   `context.Background()`**, not from the parent — that is deliberate: when the parent is already
   past its deadline, a partial comment is far more useful than no comment (see 19faab8). The
   consequence is that a run can exceed `ARGO_DIFF_TIMEOUT` by up to the reserve.
+- **Posting comments gets a second reserve of its own**, which starts when no other run for the same PR
+  is posting (`Run.PostComments()`). So the overrun can reach two reserves, plus one for each run ahead.
 
 ## Reporting rules
 

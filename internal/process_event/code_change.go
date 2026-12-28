@@ -140,7 +140,7 @@ func ProcessCodeChange(p scm.Provider, eventInfo webhook.EventInfo, devMode bool
 	repo := scm.RepoRef{Owner: eventInfo.RepoOwner, Name: eventInfo.RepoName}
 	// registered before any slow call, so overlapping runs for one change
 	// request rank in the order their events arrived
-	run := scm.StartRun(p.Name(), repo, eventInfo.PrNum)
+	run := scm.StartRun(p, repo, eventInfo.PrNum)
 	defer run.Done()
 
 	// Get PR details if this is a refresh event
@@ -340,8 +340,8 @@ func ProcessCodeChange(p scm.Provider, eventInfo webhook.EventInfo, devMode bool
 		// if there are no changes or warnings, don't comment (but clear out any existing comments).
 		// NoticeStr needs no term here: it's only ever set on an app that already
 		// has changed resources, so it implies changeCount > 0.
-		_, _ = run.PostComments(reportCtx, p, eventInfo.Sha, []string{})
+		_, _ = run.PostComments(reserve, eventInfo.Sha, []string{})
 	} else {
-		_, _ = run.PostComments(reportCtx, p, eventInfo.Sha, cMarkdown.String())
+		_, _ = run.PostComments(reserve, eventInfo.Sha, cMarkdown.String())
 	}
 }

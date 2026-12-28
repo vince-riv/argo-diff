@@ -5,119 +5,154 @@ import (
 	"errors"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/vince-riv/argo-diff/internal/comment"
 )
 
-// storingCommenter keeps the comments it creates, so a later run can find them.
-type storingCommenter struct {
+// storingProvider keeps the comments it creates, so a later run can find them.
+type storingProvider struct {
+	Provider // nil: covers the methods a Run never calls
 	mu       sync.Mutex
 	comments []Comment
-	// listed runs after each ListComments() snapshot, to widen the window
-	// between listing and creating
-	listed func()
+	updates  int
+	// listDelay is how long ListComments() takes to return its snapshot
+	listDelay time.Duration
+	// createErrAfter fails CreateComment() once this many comments exist
+	createErrAfter int
 }
 
-func (s *storingCommenter) GetChangeRequest(context.Context, RepoRef, int) (ChangeRequest, error) {
+func (s *storingProvider) Name() string { return "fake" }
+
+func (s *storingProvider) GetChangeRequest(context.Context, RepoRef, int) (ChangeRequest, error) {
 	return ChangeRequest{HeadSHA: headSha}, nil
 }
 
-func (s *storingCommenter) ListComments(context.Context, RepoRef, int) ([]Comment, error) {
+func (s *storingProvider) ListComments(ctx context.Context, _ RepoRef, _ int) ([]Comment, error) {
 	s.mu.Lock()
 	res := append([]Comment(nil), s.comments...)
 	s.mu.Unlock()
-	if s.listed != nil {
-		s.listed()
+	select {
+	case <-time.After(s.listDelay):
+		return res, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
 	}
-	return res, nil
 }
 
-func (s *storingCommenter) CreateComment(_ context.Context, _ RepoRef, _ int, body string) (Comment, error) {
+func (s *storingProvider) CreateComment(_ context.Context, _ RepoRef, _ int, body string) (Comment, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.createErrAfter > 0 && len(s.comments) >= s.createErrAfter {
+		return Comment{}, errors.New("rate limited")
+	}
 	c := Comment{ID: int64(len(s.comments) + 1), Body: body}
 	s.comments = append(s.comments, c)
 	return c, nil
 }
 
-func (s *storingCommenter) UpdateComment(_ context.Context, _ RepoRef, _ int, id int64, body string) (Comment, error) {
+func (s *storingProvider) UpdateComment(_ context.Context, _ RepoRef, _ int, id int64, body string) (Comment, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.updates++
 	s.comments[id-1].Body = body
 	return s.comments[id-1], nil
 }
 
-func (s *storingCommenter) CurrentUser(context.Context) (string, error) { return "", nil }
+func (s *storingProvider) CurrentUser(context.Context) (string, error) { return "", nil }
 
-func TestRunConcurrentPostsShareOneComment(t *testing.T) {
-	c := &storingCommenter{listed: func() { time.Sleep(20 * time.Millisecond) }}
-	var wg sync.WaitGroup
-	for range 4 {
-		r := StartRun("fake", repo, 1)
-		wg.Go(func() {
+// The newer run arrives while the older one is between listing and creating,
+// which is how duplicates came about. It must wait, then edit. The older run
+// takes 25s of its 30s budget, and the newer one needs 25s as well: it only
+// succeeds because its budget starts after the wait.
+func TestRunWaitsThenEdits(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		p := &storingProvider{listDelay: 25 * time.Second}
+		post := func(r *Run, body string) {
 			defer r.Done()
-			if _, err := r.PostComments(context.Background(), c, headSha, []string{"diff"}); err != nil {
-				t.Errorf("PostComments() err'd: %v", err)
+			if _, err := r.PostComments(30*time.Second, headSha, []string{body}); err != nil {
+				t.Errorf("%s run: PostComments() err'd: %v", body, err)
 			}
-		})
-	}
-	wg.Wait()
-	if len(c.comments) != 1 {
-		t.Errorf("4 concurrent runs left %d comments, want 1", len(c.comments))
-	}
+		}
+		older, newer := StartRun(p, repo, 1), StartRun(p, repo, 1)
+		var wg sync.WaitGroup
+		wg.Go(func() { post(older, "old") })
+		time.Sleep(time.Second)
+		wg.Go(func() { post(newer, "new") })
+		wg.Wait()
+
+		if len(p.comments) != 1 || p.updates != 1 {
+			t.Fatalf("%d comments and %d updates, want the newer run to edit the only comment", len(p.comments), p.updates)
+		}
+		if p.comments[0].Body != comment.Wrap("new") {
+			t.Errorf("comment = %q, want the newer run's body", p.comments[0].Body)
+		}
+	})
 	if len(runs) != 0 {
 		t.Errorf("%d change requests still tracked after every run ended", len(runs))
 	}
 }
 
 func TestRunOlderDoesNotOverwriteNewer(t *testing.T) {
-	c := &storingCommenter{}
-	older, newer := StartRun("fake", repo, 1), StartRun("fake", repo, 1)
+	p := &storingProvider{}
+	older, newer := StartRun(p, repo, 1), StartRun(p, repo, 1)
 	defer older.Done()
 	defer newer.Done()
-	if _, err := newer.PostComments(context.Background(), c, headSha, []string{"new"}); err != nil {
+	if _, err := newer.PostComments(time.Minute, headSha, []string{"new"}); err != nil {
 		t.Fatal(err)
 	}
 	// no bodies would outdate the newer run's comment
-	if got, err := older.PostComments(context.Background(), c, headSha, nil); err != nil || got != nil {
+	if got, err := older.PostComments(time.Minute, headSha, nil); err != nil || got != nil {
 		t.Errorf("older run: PostComments() = %v, %v; want a silent no-op", got, err)
 	}
-	if c.comments[0].Body != comment.Wrap("new") {
-		t.Errorf("comment = %q, want the newer run's body", c.comments[0].Body)
+	if p.comments[0].Body != comment.Wrap("new") {
+		t.Errorf("comment = %q, want the newer run's body", p.comments[0].Body)
 	}
 }
 
-// A later event can be for an old commit (eg: a redelivered webhook). It posts
-// nothing, so it must not suppress the run that is for the head.
-func TestRunNotHeadDoesNotSuppressOlder(t *testing.T) {
-	c := &storingCommenter{}
-	older, newer := StartRun("fake", repo, 1), StartRun("fake", repo, 1)
+func TestRunOlderDoesNotOverwritePartialNewer(t *testing.T) {
+	p := &storingProvider{createErrAfter: 1}
+	older, newer := StartRun(p, repo, 1), StartRun(p, repo, 1)
 	defer older.Done()
 	defer newer.Done()
-	_, _ = newer.PostComments(context.Background(), c, "1111111111111111111111111111111111111111", []string{"stale"})
-	_, _ = older.PostComments(context.Background(), c, headSha, []string{"head"})
-	if len(c.comments) != 1 || c.comments[0].Body != comment.Wrap("head") {
-		t.Errorf("comments = %v, want the head run's only", c.comments)
+	if _, err := newer.PostComments(time.Minute, headSha, []string{"new 1", "new 2"}); err == nil {
+		t.Fatal("PostComments() swallowed a create error")
+	}
+	_, _ = older.PostComments(time.Minute, headSha, []string{"old"})
+	if p.comments[0].Body != comment.Wrap("new 1") {
+		t.Errorf("comment = %q, want the newer run's body", p.comments[0].Body)
 	}
 }
 
-func TestRunWaitHonorsContext(t *testing.T) {
-	c := &storingCommenter{}
-	holder, waiter, other := StartRun("fake", repo, 1), StartRun("fake", repo, 1), StartRun("fake", repo, 2)
+// A run that posted nothing must not suppress an older one: a later event can
+// be for an old commit (eg: a redelivered webhook), or its API calls can fail.
+func TestRunThatPostedNothingDoesNotSuppressOlder(t *testing.T) {
+	p := &storingProvider{}
+	older, stale, failed := StartRun(p, repo, 1), StartRun(p, repo, 1), StartRun(p, repo, 1)
+	defer older.Done()
+	defer stale.Done()
+	defer failed.Done()
+	_, _ = stale.PostComments(time.Minute, "1111111111111111111111111111111111111111", []string{"stale"})
+	p.listDelay = time.Second
+	if _, err := failed.PostComments(time.Millisecond, headSha, []string{"failed"}); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("PostComments() past its budget = %v, want the deadline error", err)
+	}
+	p.listDelay = 0
+	_, _ = older.PostComments(time.Minute, headSha, []string{"head"})
+	if len(p.comments) != 1 || p.comments[0].Body != comment.Wrap("head") {
+		t.Errorf("comments = %v, want the older run's only", p.comments)
+	}
+}
+
+func TestRunDoesNotBlockOtherChangeRequests(t *testing.T) {
+	p := &storingProvider{}
+	holder, other := StartRun(p, repo, 1), StartRun(p, repo, 2)
 	defer holder.Done()
-	defer waiter.Done()
 	defer other.Done()
 	holder.state.posting <- struct{}{}
 	defer func() { <-holder.state.posting }()
-
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
-	defer cancel()
-	if _, err := waiter.PostComments(ctx, c, headSha, []string{"x"}); !errors.Is(err, context.DeadlineExceeded) {
-		t.Errorf("PostComments() = %v, want the deadline error", err)
-	}
-	// another change request is not blocked
-	if _, err := other.PostComments(context.Background(), c, headSha, []string{"x"}); err != nil || len(c.comments) != 1 {
-		t.Errorf("other change request: err=%v comments=%d, want 1 comment", err, len(c.comments))
+	if _, err := other.PostComments(time.Minute, headSha, []string{"x"}); err != nil || len(p.comments) != 1 {
+		t.Errorf("other change request: err=%v comments=%d, want 1 comment", err, len(p.comments))
 	}
 }

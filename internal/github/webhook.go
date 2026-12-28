@@ -113,14 +113,17 @@ func ProcessPullRequest(payload []byte) (webhook.EventInfo, error) {
 		log.Info().Msgf("PR %s#%d is in a stack; using the stack's base %s instead of %s",
 			prEvent.Repo.GetFullName(), *prEvent.Number, baseRef, *prEvent.PullRequest.Base.Ref)
 	}
-	log.Info().Msgf("Accepted %s action for PR %s#%d", action, prEvent.Repo.GetFullName(), *prEvent.Number)
 	prInfo.Ignore = false
 	prInfo.Sha = *prEvent.PullRequest.Head.SHA
 	prInfo.RepoDefaultRef = *prEvent.Repo.DefaultBranch
 	prInfo.BaseRef = baseRef
 	prInfo.ChangeRef = *prEvent.PullRequest.Head.Ref
 	log.Debug().Msgf("Returning EventInfo: %+v", prInfo)
-	return prInfo, prInfo.Validate()
+	if err := prInfo.Validate(); err != nil {
+		return prInfo, err
+	}
+	log.Info().Msgf("Accepted %s action for PR %s#%d", action, prEvent.Repo.GetFullName(), *prEvent.Number)
+	return prInfo, nil
 }
 
 // Processes a comment created event received from github
