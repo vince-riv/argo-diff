@@ -11,6 +11,7 @@ webhook support to come).
 | `provider.go` | `Provider` interface, `DefaultProvider`, the registry (`Register`, `Lookup`, `Providers`) |
 | `webhook.go` | `WebhookHandler` interface, `WebhookEvent`, `WebhookKind` |
 | `comment.go` | `Comment`, the `Commenter` primitive interface, `ExistingComments()`, `PostComments()` |
+| `run.go` | `Run`: coordinates the comments of overlapping runs for one change request |
 
 ## Types
 
@@ -68,6 +69,24 @@ primitives. In order:
 4. **Outdate leftovers.** Remaining earlier comments are overwritten with
    `[Outdated argo-diff content]` + the marker rather than deleted, so a later run can reuse them.
    An error here is logged and skipped. An empty body list therefore clears every earlier comment.
+
+**Overlapping runs.** The webhook server processes events concurrently, and two for one change
+request can arrive less than a second apart: GitHub sends two `synchronize` events for one commit when
+a whole stack is pushed. `ProcessCodeChange()` registers each run with `StartRun()` before any slow call:
+
+- **Identical runs are dropped.** `StartRun()` returns nil when a run for the same sha and base is
+  active. Two simultaneous diffs of one commit can make ArgoCD's repo-server fail one of them
+  (concurrent `helm pull`s into the same checkout, for Kustomize apps with `helmCharts`). A refresh
+  passes no sha, so it always runs.
+- **One run posts at a time.** `Run.PostComments()` makes the second run wait, so it edits the first
+  one's comment instead of creating a duplicate. The time budget starts after the wait, so a slow run
+  ahead can't make a newer one give up.
+- **An older run doesn't overwrite a newer one.** A run skips posting when one that started later has
+  already posted. A run that posts nothing because its sha is not HEAD does not count as posted; one
+  that fails partway does.
+
+This covers comments only, not commit statuses, and only within one process: several replicas, or
+separate GitHub Actions runs, can still race.
 
 `ListComments()` must return every page, oldest first, and leave out system comments (GitLab system
 notes). Never compare comment bodies for equality — GitLab trims a trailing newline on save; match

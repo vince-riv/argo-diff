@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/vince-riv/argo-diff/internal/argocd"
@@ -338,5 +339,48 @@ func TestProcessCodeChangeUsesProviderDialect(t *testing.T) {
 		if len(c.Body) > 6000 {
 			t.Errorf("comment %d is %d bytes, over the dialect's 6000", c.ID, len(c.Body))
 		}
+	}
+}
+
+// Two events for one commit that overlap: the second is dropped, so argocd does
+// not diff the commit twice at once. A refresh always runs.
+func TestProcessCodeChangeOverlappingEvents(t *testing.T) {
+	fakeArgo(t, nil, nil, nil)
+	started, release := make(chan struct{}), make(chan struct{})
+	var diffs atomic.Int32
+	getApplicationChanges = func(context.Context, webhook.EventInfo) ([]argocd.ApplicationResourcesWithChanges, []string, error) {
+		if diffs.Add(1) == 1 {
+			close(started)
+			<-release
+		}
+		return []argocd.ApplicationResourcesWithChanges{app("web", deployment("web", smallDiff))}, nil, nil
+	}
+	f := newFakeProvider()
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		if err := run(f, prEvent()); err != nil {
+			t.Errorf("first run err'd: %v", err)
+		}
+	})
+	<-started
+
+	if err := run(f, prEvent()); err != nil {
+		t.Errorf("duplicate event err'd: %v", err)
+	}
+	if n := diffs.Load(); n != 1 {
+		t.Errorf("%d diffs after a duplicate event, want 1", n)
+	}
+	refresh := prEvent()
+	refresh.Refresh = true
+	if err := run(f, refresh); err != nil {
+		t.Errorf("refresh err'd: %v", err)
+	}
+	if n := diffs.Load(); n != 2 {
+		t.Errorf("%d diffs after a refresh, want 2", n)
+	}
+	close(release)
+	wg.Wait()
+	if f.creates != 1 {
+		t.Errorf("created %d comments, want 1", f.creates)
 	}
 }

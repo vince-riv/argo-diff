@@ -138,6 +138,18 @@ func ProcessCodeChange(p scm.Provider, eventInfo webhook.EventInfo, devMode bool
 	// an event that named no provider was looked up as the default one
 	eventInfo.Provider = p.Name()
 	repo := scm.RepoRef{Owner: eventInfo.RepoOwner, Name: eventInfo.RepoName}
+	// registered before any slow call, so overlapping runs for one change
+	// request rank in the order their events arrived
+	sha := eventInfo.Sha
+	if eventInfo.Refresh {
+		sha = "" // asked for explicitly, so never dropped as a duplicate
+	}
+	run := scm.StartRun(p, repo, eventInfo.PrNum, sha, eventInfo.BaseRef)
+	if run == nil {
+		log.Info().Msgf("Skipping event; a run for %s#%d at %s against %s is already active", repo, eventInfo.PrNum, sha, eventInfo.BaseRef)
+		return
+	}
+	defer run.Done()
 
 	// Get PR details if this is a refresh event
 	if eventInfo.Refresh {
@@ -336,8 +348,8 @@ func ProcessCodeChange(p scm.Provider, eventInfo webhook.EventInfo, devMode bool
 		// if there are no changes or warnings, don't comment (but clear out any existing comments).
 		// NoticeStr needs no term here: it's only ever set on an app that already
 		// has changed resources, so it implies changeCount > 0.
-		_, _ = scm.PostComments(reportCtx, p, repo, eventInfo.PrNum, eventInfo.Sha, []string{})
+		_, _ = run.PostComments(reserve, eventInfo.Sha, []string{})
 	} else {
-		_, _ = scm.PostComments(reportCtx, p, repo, eventInfo.PrNum, eventInfo.Sha, cMarkdown.String())
+		_, _ = run.PostComments(reserve, eventInfo.Sha, cMarkdown.String())
 	}
 }

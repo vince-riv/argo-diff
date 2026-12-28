@@ -92,13 +92,19 @@ func ExistingComments(ctx context.Context, c Commenter, repo RepoRef, num int) (
 // every earlier comment. Each body is wrapped with comment.Wrap().
 //
 // It does nothing when sha is no longer the head of the change request, so a
-// slow run can't overwrite the comment of a newer one.
+// slow run can't overwrite the comment of a newer one. It does not guard against
+// concurrent calls for one change request; Run.PostComments() does.
 func PostComments(ctx context.Context, c Commenter, repo RepoRef, num int, sha string, bodies []string) ([]Comment, error) {
-	var res []Comment
 	if !isHead(ctx, c, repo, num, sha) {
 		log.Info().Msgf("%s is not HEAD for %s#%d - skipping comment", sha, repo, num)
-		return res, nil
+		return nil, nil
 	}
+	return postToHead(ctx, c, repo, num, bodies)
+}
+
+// postToHead is PostComments() after the HEAD check.
+func postToHead(ctx context.Context, c Commenter, repo RepoRef, num int, bodies []string) ([]Comment, error) {
+	var res []Comment
 	existing, err := ExistingComments(ctx, c, repo, num)
 	if err != nil {
 		return res, err

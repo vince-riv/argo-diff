@@ -119,7 +119,11 @@ func ProcessPullRequest(payload []byte) (webhook.EventInfo, error) {
 	prInfo.BaseRef = baseRef
 	prInfo.ChangeRef = *prEvent.PullRequest.Head.Ref
 	log.Debug().Msgf("Returning EventInfo: %+v", prInfo)
-	return prInfo, prInfo.Validate()
+	if err := prInfo.Validate(); err != nil {
+		return prInfo, err
+	}
+	log.Info().Msgf("Accepted %s action for PR %s#%d", action, prEvent.Repo.GetFullName(), *prEvent.Number)
+	return prInfo, nil
 }
 
 // Processes a comment created event received from github
