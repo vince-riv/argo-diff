@@ -55,7 +55,7 @@ func TestLoadPullRequestEvents(t *testing.T) {
 	}
 }
 
-// TestPullRequestBaseRetarget covers the case where GitHub retargets a stacked PR onto a new
+// TestPullRequestBaseRetarget covers the case where GitHub retargets a PR onto a new
 // base branch (an "edited" action with changes.base.ref.from set) after the PR's original base
 // branch merges. TestLoadPullRequestEvents already checks Ignore/Refresh/non-empty fields for
 // this fixture; this test adds the one assertion that is specific to a retarget: BaseRef must

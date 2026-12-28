@@ -91,8 +91,9 @@ func ProcessPullRequest(payload []byte) (webhook.EventInfo, error) {
 	action := *prEvent.Action
 	// GitHub sends the "edited" action for title and body edits too, but it only fills in
 	// changes.base.ref.from when the base itself changed — which is what happens when GitHub
-	// retargets a stacked PR onto main after its parent branch merges. The accessor chain is
-	// nil-safe, so a payload with no base change simply yields "".
+	// retargets a PR based on another branch onto main after that branch merges. This runs even if
+	// the PR was in a stack and its effective base is unchanged: the merge changes the live state it
+	// is diffed against. The accessor chain is nil-safe, so a payload with no base change yields "".
 	oldBaseRef := prEvent.GetChanges().GetBase().GetRef().GetFrom()
 	isBaseRetarget := action == "edited" && oldBaseRef != ""
 	baseRef := effectiveBaseRef(prEvent.PullRequest)

@@ -177,8 +177,9 @@ added to the repository's secrets:
 on:
   pull_request:
     branches: [main]
-    # `edited` covers stacked PRs: GitHub retargets them when their parent merges (see note below)
-    types: [opened, synchronize, reopened, edited]
+    # `stacked`: a PR was added to a GitHub stack. `edited`: a PR was retargeted, eg: when the
+    # branch it is based on merges (see notes below)
+    types: [opened, synchronize, reopened, edited, stacked]
 
 permissions:
   pull-requests: write
@@ -209,25 +210,26 @@ jobs:
 > [GitHub stack](https://docs.github.com/en/pull-requests/get-started/about-stacked-prs), argo-diff
 > uses the base branch of the whole stack (eg: `main`), not the parent pull request's branch. The diff
 > compares the pull request's head with the live state, so it also includes changes from the pull
-> requests below it, for the applications that it touches. The deployed webhook service also runs when
-> a pull request is added to a stack (the `stacked` action). GitHub Actions evaluates
-> `branches: [main]` against the stack's base too, but only for events after the pull request joins
-> the stack.
+> requests below it, for the applications that it touches. A pull request usually joins its stack after
+> it is opened, so the `stacked` action is what triggers its first diff. The deployed webhook service
+> handles that action. A GitHub Actions workflow must list `stacked` under `types`, as above; without
+> it, the first diff waits for the next push. `branches: [main]` needs no change, because GitHub
+> evaluates it against the stack's base.
 
 > **Pull requests based on another branch, outside a GitHub stack:** argo-diff does not diff these
 > against applications that track `main` until they are retargeted. When a pull request's base branch
 > merges, GitHub retargets the pull requests based on it. That retarget arrives as a `pull_request`
 > event with the `edited` action, not `synchronize`, so a workflow on the default activity types never
 > runs on such a pull request — its earlier events were filtered out by `branches: [main]` while the
-> base was still a feature branch. Listening to `edited` closes that gap. Keep the `if` condition alongside it: GitHub
-> also sends `edited` for title and body edits, and it populates `changes.base.ref.from` only when the
-> base branch itself changed. argo-diff itself does not filter on the action type under GitHub Actions,
-> and it reads the pull request's current head and base from the API on every run, so the run triggered
-> by the retarget diffs against the new base.
+> base was still a feature branch. Listening to `edited` closes that gap. Keep the `if` condition
+> alongside it: GitHub also sends `edited` for title and body edits, and it populates
+> `changes.base.ref.from` only when the base branch itself changed. argo-diff itself does not filter on
+> the action type under GitHub Actions, and it reads the pull request's current head and base from the
+> API on every run, so the run triggered by the retarget diffs against the new base.
 
 > **Note:** the deployed webhook service also handles this retarget. It acts on the `opened` and
 > `synchronize` actions, and on `edited` when the payload's `changes.base.ref.from` field is set —
-> the same signal used above — so a stacked pull request's retarget triggers a run there too, with no
+> the same signal used above — so retargeting a pull request based on another branch triggers a run there too, with no
 > extra webhook configuration needed. An ordinary title or body edit still sends `edited` but leaves
 > that field empty, so it is ignored as before. If a retarget is ever missed, comment `argo diff` on
 > the pull request to trigger a run by hand.

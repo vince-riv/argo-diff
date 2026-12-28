@@ -93,8 +93,8 @@ anything else → `scm.WebhookIgnored`. Parsed events get `EventInfo.Provider = 
 ### Event handling
 
 - `ProcessPullRequest()` acts on the `opened` and `synchronize` actions, and on `edited` only when
-  `changes.base.ref.from` is set — that is how GitHub reports a base-branch retarget (eg: when a
-  stacked PR's parent branch merges and GitHub repoints it at `main`), as opposed to an ordinary
+  `changes.base.ref.from` is set — that is how GitHub reports a base-branch retarget (eg: when the
+  branch a PR is based on merges and GitHub repoints the PR at `main`), as opposed to an ordinary
   title/body edit, which also sends `edited` but leaves `changes.base` empty. That check reads the
   field through nil-safe generated getters inline, so it needs no extra nil checks. Every other
   field is read through raw pointer dereferences — a malformed payload panics rather than erroring.
