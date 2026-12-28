@@ -1,9 +1,12 @@
 package github
 
 import (
+	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/google/go-github/v93/github"
 
 	"github.com/vince-riv/argo-diff/internal/scm"
 	"github.com/vince-riv/argo-diff/internal/webhook"
@@ -52,7 +55,7 @@ func TestLoadPullRequestEvents(t *testing.T) {
 	}
 }
 
-// TestPullRequestBaseRetarget covers the case where GitHub retargets a stacked PR onto a new
+// TestPullRequestBaseRetarget covers the case where GitHub retargets a PR onto a new
 // base branch (an "edited" action with changes.base.ref.from set) after the PR's original base
 // branch merges. TestLoadPullRequestEvents already checks Ignore/Refresh/non-empty fields for
 // this fixture; this test adds the one assertion that is specific to a retarget: BaseRef must
@@ -153,5 +156,114 @@ func TestWebhookHandler(t *testing.T) {
 	evt, err = h.Parse(headers, payload)
 	if err != nil || evt.Kind != scm.WebhookChange || !evt.Info.Refresh || evt.Info.Provider != "github" {
 		t.Errorf("Parse(issue_comment argo diff) = %+v, %v; want a github refresh", evt, err)
+	}
+}
+
+// stackedPayload derives a pull_request payload from the synchronize fixture: the given action and
+// PR base, plus a pull_request.stack object when stackBase is not empty.
+func stackedPayload(t *testing.T, action, base, stackBase string) []byte {
+	t.Helper()
+	payload, _, err := readFileToByteArray(payloadPrSync)
+	if err != nil {
+		t.Fatalf("Failed to read %s: %v", payloadPrSync, err)
+	}
+	var evt map[string]any
+	if err := json.Unmarshal(payload, &evt); err != nil {
+		t.Fatal(err)
+	}
+	evt["action"] = action
+	pr := evt["pull_request"].(map[string]any)
+	pr["base"].(map[string]any)["ref"] = base
+	pr["stack"] = nil
+	if stackBase != "" {
+		pr["stack"] = map[string]any{
+			"id": 1, "number": 4, "position": 2, "size": 2,
+			"base": map[string]any{"ref": stackBase, "sha": "762466c0ad1c0ad4f91929a38152199ef9523037"},
+		}
+	}
+	out, err := json.Marshal(evt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func TestPullRequestStack(t *testing.T) {
+	tests := []struct {
+		name, action, base, stackBase string
+		wantIgnore                    bool
+		wantBaseRef                   string
+	}{
+		{"upper PR added to stack", "stacked", "parent", "main", false, "main"},
+		{"upper PR synchronized", "synchronize", "parent", "main", false, "main"},
+		{"upper PR opened in stack", "opened", "parent", "main", false, "main"},
+		{"stack on a non-default branch", "stacked", "parent", "release", false, "release"},
+		{"bottom PR added to stack", "stacked", "main", "main", true, ""},
+		{"stacked without stack object", "stacked", "parent", "", true, ""},
+		{"upper PR closed", "closed", "parent", "main", true, ""},
+		{"non-default base outside a stack", "synchronize", "parent", "", false, "parent"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := ProcessPullRequest(stackedPayload(t, tt.action, tt.base, tt.stackBase))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Ignore != tt.wantIgnore || got.BaseRef != tt.wantBaseRef {
+				t.Errorf("got Ignore=%t BaseRef=%q, want Ignore=%t BaseRef=%q", got.Ignore, got.BaseRef, tt.wantIgnore, tt.wantBaseRef)
+			}
+		})
+	}
+}
+
+// A retarget inside a stack leaves the effective base unchanged, but it still runs: the merge that
+// caused it may change the live state.
+func TestPullRequestStackRetarget(t *testing.T) {
+	var evt map[string]any
+	if err := json.Unmarshal(stackedPayload(t, "edited", "main", "main"), &evt); err != nil {
+		t.Fatal(err)
+	}
+	evt["changes"] = map[string]any{"base": map[string]any{"ref": map[string]any{"from": "parent"}}}
+	payload, err := json.Marshal(evt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := ProcessPullRequest(payload)
+	if err != nil || got.Ignore || got.BaseRef != "main" {
+		t.Errorf("Ignore=%t BaseRef=%q err=%v, want a run against main", got.Ignore, got.BaseRef, err)
+	}
+}
+
+func TestPullRequestStackDisabled(t *testing.T) {
+	for _, val := range []string{"true", " TRUE "} {
+		t.Setenv("ARGO_DIFF_DISABLE_GITHUB_STACKS", val)
+		got, err := ProcessPullRequest(stackedPayload(t, "stacked", "parent", "main"))
+		if err != nil || !got.Ignore {
+			t.Errorf("%q: stacked event: Ignore=%t err=%v, want it ignored", val, got.Ignore, err)
+		}
+		got, err = ProcessPullRequest(stackedPayload(t, "synchronize", "parent", "main"))
+		if err != nil || got.Ignore || got.BaseRef != "parent" {
+			t.Errorf("%q: synchronize event: Ignore=%t BaseRef=%q err=%v, want base parent", val, got.Ignore, got.BaseRef, err)
+		}
+	}
+	t.Setenv("ARGO_DIFF_DISABLE_GITHUB_STACKS", "false")
+	if got, _ := ProcessPullRequest(stackedPayload(t, "stacked", "parent", "main")); got.Ignore || got.BaseRef != "main" {
+		t.Errorf("false: Ignore=%t BaseRef=%q, want base main", got.Ignore, got.BaseRef)
+	}
+}
+
+// A refresh (an "argo diff" comment, or GitHub Actions) resolves the base from the API instead.
+func TestChangeRequestFromPullStack(t *testing.T) {
+	pr := &github.PullRequest{Base: &github.PullRequestBranch{Ref: new("parent")}}
+	if got := changeRequestFromPull(pr, 2).BaseRef; got != "parent" {
+		t.Errorf("outside a stack: BaseRef = %q, want parent", got)
+	}
+	pr.Stack = &github.PullRequestStack{Base: &github.PullRequestStackBase{Ref: "main"}}
+	if got := changeRequestFromPull(pr, 2).BaseRef; got != "main" {
+		t.Errorf("in a stack: BaseRef = %q, want main", got)
+	}
+	t.Setenv("ARGO_DIFF_DISABLE_GITHUB_STACKS", "true")
+	if got := changeRequestFromPull(pr, 2).BaseRef; got != "parent" {
+		t.Errorf("stack support disabled: BaseRef = %q, want parent", got)
 	}
 }

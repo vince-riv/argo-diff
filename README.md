@@ -29,7 +29,9 @@ with potential changes.
 
 Argo-diff will **not** run when the base branch of the pull request (the branch it will be merged into) is
 not the target revision for the Argo application. (eg: your Argo application targets `production`, but your
-PR is to be merged into `dev`.)
+PR is to be merged into `dev`.) For a pull request in a
+[GitHub stack](https://docs.github.com/en/pull-requests/get-started/about-stacked-prs), argo-diff uses the
+base branch of the whole stack, so every pull request in the stack gets a diff.
 
 ### Why argo-diff?
 
@@ -175,8 +177,9 @@ added to the repository's secrets:
 on:
   pull_request:
     branches: [main]
-    # `edited` covers stacked PRs: GitHub retargets them when their parent merges (see note below)
-    types: [opened, synchronize, reopened, edited]
+    # `stacked`: a PR was added to a GitHub stack. `edited`: a PR was retargeted, eg: when the
+    # branch it is based on merges (see notes below)
+    types: [opened, synchronize, reopened, edited, stacked]
 
 permissions:
   pull-requests: write
@@ -185,8 +188,11 @@ jobs:
   argo-diff:
     runs-on: [self-hosted]  # remove when running on GitHub's public runners and ArgoCD is publicly available
     name: Argo Diff
-    # run on every edit that changed the base branch, and skip title/body edits
-    if: github.event.action != 'edited' || github.event.changes.base.ref.from != ''
+    # run on every edit that changed the base branch, and skip title/body edits; when PRs are stacked,
+    # skip the bottom PR, whose diff does not change
+    if: >-
+      (github.event.action != 'edited' || github.event.changes.base.ref.from != '') &&
+      (github.event.action != 'stacked' || github.event.pull_request.base.ref != github.event.pull_request.stack.base.ref)
     steps:
       - name: ArgoCD Diff
         id: argo-diff
@@ -203,19 +209,30 @@ jobs:
           repo_default_ref: main
 ```
 
-> **Stacked pull requests:** when a pull request's base branch merges, GitHub retargets the pull
-> requests stacked on top of it. That retarget arrives as a `pull_request` event with the `edited`
-> action, not `synchronize`, so a workflow on the default activity types never runs on a stacked pull
-> request — its earlier events were filtered out by `branches: [main]` while the base was still a
-> feature branch. Listening to `edited` closes that gap. Keep the `if` condition alongside it: GitHub
-> also sends `edited` for title and body edits, and it populates `changes.base.ref.from` only when the
-> base branch itself changed. argo-diff itself does not filter on the action type under GitHub Actions,
-> and it reads the pull request's current head and base from the API on every run, so the run triggered
-> by the retarget diffs against the new base.
+> **Stacked pull requests:** for a pull request in a
+> [GitHub stack](https://docs.github.com/en/pull-requests/get-started/about-stacked-prs), argo-diff
+> uses the base branch of the whole stack (eg: `main`), not the parent pull request's branch. The diff
+> compares the pull request's head with the live state, so it also includes changes from the pull
+> requests below it, for the applications that it touches. A pull request usually joins its stack after
+> it is opened, so the `stacked` action is what triggers its first diff. The deployed webhook service
+> handles that action. A GitHub Actions workflow must list `stacked` under `types`, as above; without
+> it, the first diff waits for the next push. `branches: [main]` needs no change, because GitHub
+> evaluates it against the stack's base. Set `ARGO_DIFF_DISABLE_GITHUB_STACKS=true` to turn this off.
 
-> **Note:** the deployed webhook service also handles this case. It acts on the `opened` and
+> **Pull requests based on another branch, outside a GitHub stack:** argo-diff does not diff these
+> against applications that track `main` until they are retargeted. When a pull request's base branch
+> merges, GitHub retargets the pull requests based on it. That retarget arrives as a `pull_request`
+> event with the `edited` action, not `synchronize`, so a workflow on the default activity types never
+> runs on such a pull request — its earlier events were filtered out by `branches: [main]` while the
+> base was still a feature branch. Listening to `edited` closes that gap. Keep the `if` condition
+> alongside it: GitHub also sends `edited` for title and body edits, and it populates
+> `changes.base.ref.from` only when the base branch itself changed. argo-diff itself does not filter on
+> the action type under GitHub Actions, and it reads the pull request's current head and base from the
+> API on every run, so the run triggered by the retarget diffs against the new base.
+
+> **Note:** the deployed webhook service also handles this retarget. It acts on the `opened` and
 > `synchronize` actions, and on `edited` when the payload's `changes.base.ref.from` field is set —
-> the same signal used above — so a stacked pull request's retarget triggers a run there too, with no
+> the same signal used above — so retargeting a pull request based on another branch triggers a run there too, with no
 > extra webhook configuration needed. An ordinary title or body edit still sends `edited` but leaves
 > that field empty, so it is ignored as before. If a retarget is ever missed, comment `argo diff` on
 > the pull request to trigger a run by hand.
@@ -264,6 +281,7 @@ can still be set through the chart's `deployment.env` / `deployment.envFrom` pas
 | ARGO_DIFF_COMMENT_NOTICE         | comment_notice              | no               |          | Advisory text rendered as a note at the top of the PR comment — a deprecation warning, say, or a caveat about this environment. Separate several notices with `\|`. Rendered distinctly from argo-diff's own warnings and errors. |
 | ARGO_DIFF_COMMENT_PREAMBLE       | comment_preamble            | no               |          | String/markdown prefixed to comments. Keep to 150 chars or less. |
 | ARGO_DIFF_CONTEXT_STR            | context_str                 | no               |          | Unique identifier of the argo-diff instance. Use when deploying multiple instances (eg: one per cluster); a brief cluster nickname is recommended. |
+| ARGO_DIFF_DISABLE_GITHUB_STACKS  | N/A                         | no               | `false`  | Set to `true` to turn off support for GitHub stacks: argo-diff then uses each pull request's own base branch, and ignores the `stacked` action. |
 | ARGO_DIFF_DISABLE_NON_GITHUB_REPO_MATCH | N/A                   | no               | `false`  | Set to `true` to disable matching ArgoCD application sources on non-`github.com` git hosts (GitHub Enterprise, AWS CodeConnections, GitLab, mirrors, etc.) by `owner/repo` path suffix; matching on `github.com` URLs is unaffected. (Strictly: matching stays on for the hosts of the change's own source control provider: `github.com` for GitHub pull requests, the host of `GITLAB_BASE_URL` for GitLab merge requests.) With both GitHub and GitLab enabled, set this to `true` if you mirror repositories under the same `owner/repo` path on both hosts; otherwise a change on one host also matches applications sourced from the mirror. |
 | ARGO_DIFF_MAX_WORKERS            | max_workers                 | no               | `4`      | Max number of ArgoCD applications diffed concurrently (capped at 32). Raising this speeds up runs that match many applications, at the cost of more concurrent load on the ArgoCD repo-server; pair a higher value with a longer `ARGO_DIFF_TIMEOUT` if the repo-server is slow under that load. |
 | ARGO_DIFF_REFRESH_COMMENT_KEYWORDS | N/A                       | no               | `argo diff,argo-diff` | Comma-separated list of PR comments (case-insensitive, trimmed) that re-trigger argo-diff, replacing the default keywords. Each keyword also matches with a trailing `ARGO_DIFF_CONTEXT_STR` suffix (eg: `argo diff prod`). Only takes effect when deployed as a webhook service — GitHub Actions mode doesn't process `issue_comment` events. |

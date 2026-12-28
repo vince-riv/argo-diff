@@ -88,6 +88,7 @@ func logEnvironmentVariables() {
 		"ARGO_DIFF_TIMEOUT",
 		"ARGO_DIFF_BYPASS_CONNECTIVITY_CHECKS",
 		"ARGO_DIFF_SCM_PROVIDERS",
+		"ARGO_DIFF_DISABLE_GITHUB_STACKS",
 		"COMMENT_LINE_MAX_CHARS",
 	}
 	for _, key := range nonSensitiveVars {

@@ -37,7 +37,7 @@ type ChangeRequest struct {
 	Number  int
 	HeadSHA string // commit at the tip of the change
 	HeadRef string // source branch
-	BaseRef string // target branch
+	BaseRef string // target branch; for a GitHub stacked PR, the base of the whole stack
 }
 
 // Status is a commit status state. Providers map these onto their own states
