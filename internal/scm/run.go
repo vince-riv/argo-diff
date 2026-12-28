@@ -15,6 +15,7 @@ import (
 type Run struct {
 	provider Provider
 	key      runKey
+	target   runTarget
 	seq      uint64 // start order among the change request's overlapping runs
 	state    *runState
 }
@@ -25,10 +26,18 @@ type runKey struct {
 	num      int
 }
 
+// runTarget is what a run diffs. Two runs of one change request with the same
+// target would produce the same result.
+type runTarget struct {
+	sha     string
+	baseRef string
+}
+
 // runState is shared by the overlapping runs of one change request.
 type runState struct {
-	refs    int    // runs between StartRun() and Done(); guarded by runsMu
-	lastSeq uint64 // seq of the newest run; guarded by runsMu
+	refs    int                // runs between StartRun() and Done(); guarded by runsMu
+	lastSeq uint64             // seq of the newest run; guarded by runsMu
+	active  map[runTarget]bool // targets being diffed; guarded by runsMu
 
 	// posting is held (by a send) while posting comments. A channel rather than
 	// a mutex, so tests can wait on it under testing/synctest's fake clock.
@@ -43,24 +52,39 @@ var (
 
 // StartRun registers a run for a change request. Call it when the run starts,
 // since that order decides which result is newer, and call Done() at the end.
-func StartRun(p Provider, repo RepoRef, num int) *Run {
+//
+// It returns nil when a run for the same sha and baseRef is still active: the
+// caller must drop its event. GitHub can send two "synchronize" events for one
+// commit, and diffing it twice at once is not just wasteful. ArgoCD's
+// repo-server can fail one of the two (concurrent helm pulls into the same
+// checkout), and that error could replace the good diff. An empty sha means
+// the run must always start (eg: someone asked for it in a comment).
+func StartRun(p Provider, repo RepoRef, num int, sha, baseRef string) *Run {
 	key := runKey{provider: p.Name(), repo: repo, num: num}
 	runsMu.Lock()
 	defer runsMu.Unlock()
 	st := runs[key]
 	if st == nil {
-		st = &runState{posting: make(chan struct{}, 1)}
+		st = &runState{active: map[runTarget]bool{}, posting: make(chan struct{}, 1)}
 		runs[key] = st
+	}
+	target := runTarget{sha: sha, baseRef: baseRef}
+	if sha != "" {
+		if st.active[target] {
+			return nil
+		}
+		st.active[target] = true
 	}
 	st.refs++
 	st.lastSeq++
-	return &Run{provider: p, key: key, seq: st.lastSeq, state: st}
+	return &Run{provider: p, key: key, target: target, seq: st.lastSeq, state: st}
 }
 
 // Done ends the run. The shared state is dropped with the last overlapping run.
 func (r *Run) Done() {
 	runsMu.Lock()
 	defer runsMu.Unlock()
+	delete(r.state.active, r.target)
 	r.state.refs--
 	if r.state.refs == 0 {
 		delete(runs, r.key)

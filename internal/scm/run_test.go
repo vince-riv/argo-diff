@@ -75,7 +75,7 @@ func TestRunWaitsThenEdits(t *testing.T) {
 				t.Errorf("%s run: PostComments() err'd: %v", body, err)
 			}
 		}
-		older, newer := StartRun(p, repo, 1), StartRun(p, repo, 1)
+		older, newer := StartRun(p, repo, 1, "", ""), StartRun(p, repo, 1, "", "")
 		var wg sync.WaitGroup
 		wg.Go(func() { post(older, "old") })
 		time.Sleep(time.Second)
@@ -96,7 +96,7 @@ func TestRunWaitsThenEdits(t *testing.T) {
 
 func TestRunOlderDoesNotOverwriteNewer(t *testing.T) {
 	p := &storingProvider{}
-	older, newer := StartRun(p, repo, 1), StartRun(p, repo, 1)
+	older, newer := StartRun(p, repo, 1, "", ""), StartRun(p, repo, 1, "", "")
 	defer older.Done()
 	defer newer.Done()
 	if _, err := newer.PostComments(time.Minute, headSha, []string{"new"}); err != nil {
@@ -113,7 +113,7 @@ func TestRunOlderDoesNotOverwriteNewer(t *testing.T) {
 
 func TestRunOlderDoesNotOverwritePartialNewer(t *testing.T) {
 	p := &storingProvider{createErrAfter: 1}
-	older, newer := StartRun(p, repo, 1), StartRun(p, repo, 1)
+	older, newer := StartRun(p, repo, 1, "", ""), StartRun(p, repo, 1, "", "")
 	defer older.Done()
 	defer newer.Done()
 	if _, err := newer.PostComments(time.Minute, headSha, []string{"new 1", "new 2"}); err == nil {
@@ -129,7 +129,7 @@ func TestRunOlderDoesNotOverwritePartialNewer(t *testing.T) {
 // be for an old commit (eg: a redelivered webhook), or its API calls can fail.
 func TestRunThatPostedNothingDoesNotSuppressOlder(t *testing.T) {
 	p := &storingProvider{}
-	older, stale, failed := StartRun(p, repo, 1), StartRun(p, repo, 1), StartRun(p, repo, 1)
+	older, stale, failed := StartRun(p, repo, 1, "", ""), StartRun(p, repo, 1, "", ""), StartRun(p, repo, 1, "", "")
 	defer older.Done()
 	defer stale.Done()
 	defer failed.Done()
@@ -147,12 +147,45 @@ func TestRunThatPostedNothingDoesNotSuppressOlder(t *testing.T) {
 
 func TestRunDoesNotBlockOtherChangeRequests(t *testing.T) {
 	p := &storingProvider{}
-	holder, other := StartRun(p, repo, 1), StartRun(p, repo, 2)
+	holder, other := StartRun(p, repo, 1, "", ""), StartRun(p, repo, 2, "", "")
 	defer holder.Done()
 	defer other.Done()
 	holder.state.posting <- struct{}{}
 	defer func() { <-holder.state.posting }()
 	if _, err := other.PostComments(time.Minute, headSha, []string{"x"}); err != nil || len(p.comments) != 1 {
 		t.Errorf("other change request: err=%v comments=%d, want 1 comment", err, len(p.comments))
+	}
+}
+
+func TestStartRunDropsDuplicate(t *testing.T) {
+	p := &storingProvider{}
+	first := StartRun(p, repo, 1, headSha, "main")
+	if first == nil {
+		t.Fatal("StartRun() dropped the first run")
+	}
+	if StartRun(p, repo, 1, headSha, "main") != nil {
+		t.Error("StartRun() started a second run for the same commit and base")
+	}
+	for name, r := range map[string]*Run{
+		"another change request": StartRun(p, repo, 2, headSha, "main"),
+		"another commit":         StartRun(p, repo, 1, "1111111111111111111111111111111111111111", "main"),
+		"another base":           StartRun(p, repo, 1, headSha, "parent"),
+		"no sha":                 StartRun(p, repo, 1, "", "main"),
+		"no sha, again":          StartRun(p, repo, 1, "", "main"),
+	} {
+		if r == nil {
+			t.Errorf("StartRun() dropped a run for %s", name)
+			continue
+		}
+		r.Done()
+	}
+	first.Done()
+	again := StartRun(p, repo, 1, headSha, "main")
+	if again == nil {
+		t.Fatal("StartRun() dropped a run although the earlier one had ended")
+	}
+	again.Done()
+	if len(runs) != 0 {
+		t.Errorf("%d change requests still tracked after every run ended", len(runs))
 	}
 }
