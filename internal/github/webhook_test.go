@@ -216,6 +216,24 @@ func TestPullRequestStack(t *testing.T) {
 	}
 }
 
+// A retarget inside a stack leaves the effective base unchanged, but it still runs: the merge that
+// caused it may change the live state.
+func TestPullRequestStackRetarget(t *testing.T) {
+	var evt map[string]any
+	if err := json.Unmarshal(stackedPayload(t, "edited", "main", "main"), &evt); err != nil {
+		t.Fatal(err)
+	}
+	evt["changes"] = map[string]any{"base": map[string]any{"ref": map[string]any{"from": "parent"}}}
+	payload, err := json.Marshal(evt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := ProcessPullRequest(payload)
+	if err != nil || got.Ignore || got.BaseRef != "main" {
+		t.Errorf("Ignore=%t BaseRef=%q err=%v, want a run against main", got.Ignore, got.BaseRef, err)
+	}
+}
+
 func TestPullRequestStackDisabled(t *testing.T) {
 	for _, val := range []string{"true", " TRUE "} {
 		t.Setenv("ARGO_DIFF_DISABLE_GITHUB_STACKS", val)

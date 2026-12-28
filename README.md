@@ -188,8 +188,11 @@ jobs:
   argo-diff:
     runs-on: [self-hosted]  # remove when running on GitHub's public runners and ArgoCD is publicly available
     name: Argo Diff
-    # run on every edit that changed the base branch, and skip title/body edits
-    if: github.event.action != 'edited' || github.event.changes.base.ref.from != ''
+    # run on every edit that changed the base branch, and skip title/body edits; when PRs are stacked,
+    # skip the bottom PR, whose diff does not change
+    if: >-
+      (github.event.action != 'edited' || github.event.changes.base.ref.from != '') &&
+      (github.event.action != 'stacked' || github.event.pull_request.base.ref != github.event.pull_request.stack.base.ref)
     steps:
       - name: ArgoCD Diff
         id: argo-diff
