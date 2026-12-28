@@ -216,6 +216,24 @@ func TestPullRequestStack(t *testing.T) {
 	}
 }
 
+func TestPullRequestStackDisabled(t *testing.T) {
+	for _, val := range []string{"true", " TRUE "} {
+		t.Setenv("ARGO_DIFF_DISABLE_GITHUB_STACKS", val)
+		got, err := ProcessPullRequest(stackedPayload(t, "stacked", "parent", "main"))
+		if err != nil || !got.Ignore {
+			t.Errorf("%q: stacked event: Ignore=%t err=%v, want it ignored", val, got.Ignore, err)
+		}
+		got, err = ProcessPullRequest(stackedPayload(t, "synchronize", "parent", "main"))
+		if err != nil || got.Ignore || got.BaseRef != "parent" {
+			t.Errorf("%q: synchronize event: Ignore=%t BaseRef=%q err=%v, want base parent", val, got.Ignore, got.BaseRef, err)
+		}
+	}
+	t.Setenv("ARGO_DIFF_DISABLE_GITHUB_STACKS", "false")
+	if got, _ := ProcessPullRequest(stackedPayload(t, "stacked", "parent", "main")); got.Ignore || got.BaseRef != "main" {
+		t.Errorf("false: Ignore=%t BaseRef=%q, want base main", got.Ignore, got.BaseRef)
+	}
+}
+
 // A refresh (an "argo diff" comment, or GitHub Actions) resolves the base from the API instead.
 func TestChangeRequestFromPullStack(t *testing.T) {
 	pr := &github.PullRequest{Base: &github.PullRequestBranch{Ref: new("parent")}}
@@ -225,5 +243,9 @@ func TestChangeRequestFromPullStack(t *testing.T) {
 	pr.Stack = &github.PullRequestStack{Base: &github.PullRequestStackBase{Ref: "main"}}
 	if got := changeRequestFromPull(pr, 2).BaseRef; got != "main" {
 		t.Errorf("in a stack: BaseRef = %q, want main", got)
+	}
+	t.Setenv("ARGO_DIFF_DISABLE_GITHUB_STACKS", "true")
+	if got := changeRequestFromPull(pr, 2).BaseRef; got != "parent" {
+		t.Errorf("stack support disabled: BaseRef = %q, want parent", got)
 	}
 }

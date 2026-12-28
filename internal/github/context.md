@@ -102,7 +102,8 @@ anything else → `scm.WebhookIgnored`. Parsed events get `EventInfo.Provider = 
   when GitHub reports a stack, for both webhook payloads and `GetPullRequest()` (refreshes, Actions).
   So an upper PR matches applications that track the stack's base. A PR that targets a non-default
   branch outside a stack has no `stack` object and keeps its own base, so `argocd.checkSource()`
-  still filters it.
+  still filters it. `ARGO_DIFF_DISABLE_GITHUB_STACKS=true` makes `effectiveBaseRef()` ignore the
+  `stack` object, which also makes the `stacked` action below a no-op.
 - `ProcessPullRequest()` also acts on `stacked` (PR added to a stack), because a PR usually joins its
   stack after `opened`. GitHub sends it for every PR in the stack; it is ignored for a PR that
   already targets the stack's base, whose diff would not change.

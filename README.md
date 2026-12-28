@@ -214,7 +214,7 @@ jobs:
 > it is opened, so the `stacked` action is what triggers its first diff. The deployed webhook service
 > handles that action. A GitHub Actions workflow must list `stacked` under `types`, as above; without
 > it, the first diff waits for the next push. `branches: [main]` needs no change, because GitHub
-> evaluates it against the stack's base.
+> evaluates it against the stack's base. Set `ARGO_DIFF_DISABLE_GITHUB_STACKS=true` to turn this off.
 
 > **Pull requests based on another branch, outside a GitHub stack:** argo-diff does not diff these
 > against applications that track `main` until they are retargeted. When a pull request's base branch
@@ -278,6 +278,7 @@ can still be set through the chart's `deployment.env` / `deployment.envFrom` pas
 | ARGO_DIFF_COMMENT_NOTICE         | comment_notice              | no               |          | Advisory text rendered as a note at the top of the PR comment — a deprecation warning, say, or a caveat about this environment. Separate several notices with `\|`. Rendered distinctly from argo-diff's own warnings and errors. |
 | ARGO_DIFF_COMMENT_PREAMBLE       | comment_preamble            | no               |          | String/markdown prefixed to comments. Keep to 150 chars or less. |
 | ARGO_DIFF_CONTEXT_STR            | context_str                 | no               |          | Unique identifier of the argo-diff instance. Use when deploying multiple instances (eg: one per cluster); a brief cluster nickname is recommended. |
+| ARGO_DIFF_DISABLE_GITHUB_STACKS  | N/A                         | no               | `false`  | Set to `true` to turn off support for GitHub stacks: argo-diff then uses each pull request's own base branch, and ignores the `stacked` action. |
 | ARGO_DIFF_DISABLE_NON_GITHUB_REPO_MATCH | N/A                   | no               | `false`  | Set to `true` to disable matching ArgoCD application sources on non-`github.com` git hosts (GitHub Enterprise, AWS CodeConnections, GitLab, mirrors, etc.) by `owner/repo` path suffix; matching on `github.com` URLs is unaffected. (Strictly: matching stays on for the hosts of the change's own source control provider: `github.com` for GitHub pull requests, the host of `GITLAB_BASE_URL` for GitLab merge requests.) With both GitHub and GitLab enabled, set this to `true` if you mirror repositories under the same `owner/repo` path on both hosts; otherwise a change on one host also matches applications sourced from the mirror. |
 | ARGO_DIFF_MAX_WORKERS            | max_workers                 | no               | `4`      | Max number of ArgoCD applications diffed concurrently (capped at 32). Raising this speeds up runs that match many applications, at the cost of more concurrent load on the ArgoCD repo-server; pair a higher value with a longer `ARGO_DIFF_TIMEOUT` if the repo-server is slow under that load. |
 | ARGO_DIFF_REFRESH_COMMENT_KEYWORDS | N/A                       | no               | `argo diff,argo-diff` | Comma-separated list of PR comments (case-insensitive, trimmed) that re-trigger argo-diff, replacing the default keywords. Each keyword also matches with a trailing `ARGO_DIFF_CONTEXT_STR` suffix (eg: `argo diff prod`). Only takes effect when deployed as a webhook service — GitHub Actions mode doesn't process `issue_comment` events. |

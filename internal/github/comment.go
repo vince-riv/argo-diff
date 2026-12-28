@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -207,12 +208,19 @@ func changeRequestFromPull(pr *github.PullRequest, prNum int) scm.ChangeRequest 
 	}
 }
 
+// stacksDisabled reports whether the operator turned off GitHub stack support
+// with ARGO_DIFF_DISABLE_GITHUB_STACKS=true.
+func stacksDisabled() bool {
+	return strings.ToLower(strings.TrimSpace(os.Getenv("ARGO_DIFF_DISABLE_GITHUB_STACKS"))) == "true"
+}
+
 // effectiveBaseRef returns the branch a pull request will finally land on. For a
 // member of a GitHub stack that is the stack's base (eg: main), not the parent
 // PR's branch that the pull request itself targets. A pull request outside a
 // stack has no stack object, so its own base is returned, whatever branch it is.
+// The same goes for every pull request when stack support is disabled.
 func effectiveBaseRef(pr *github.PullRequest) string {
-	if ref := pr.GetStack().GetBase().GetRef(); ref != "" {
+	if ref := pr.GetStack().GetBase().GetRef(); ref != "" && !stacksDisabled() {
 		return ref
 	}
 	return pr.GetBase().GetRef()
