@@ -95,7 +95,12 @@ func ProcessPullRequest(payload []byte) (webhook.EventInfo, error) {
 	// nil-safe, so a payload with no base change simply yields "".
 	oldBaseRef := prEvent.GetChanges().GetBase().GetRef().GetFrom()
 	isBaseRetarget := action == "edited" && oldBaseRef != ""
-	if action != "opened" && action != "synchronize" && !isBaseRetarget {
+	baseRef := effectiveBaseRef(prEvent.PullRequest)
+	// A PR usually joins a stack after it is opened, so its "opened" event was diffed against its
+	// parent branch. "stacked" is the first event that carries the stack's base. The bottom PR gets
+	// the event too, but it already targets the stack's base, so a run would only repeat a diff.
+	isNewlyStacked := action == "stacked" && baseRef != prEvent.GetPullRequest().GetBase().GetRef()
+	if action != "opened" && action != "synchronize" && !isBaseRetarget && !isNewlyStacked {
 		log.Info().Msg(fmt.Sprintf("Ignoring %s action for PR %s#%d", action, prEvent.Repo.GetFullName(), *prEvent.Number))
 		return prInfo, nil
 	}
@@ -103,10 +108,14 @@ func ProcessPullRequest(payload []byte) (webhook.EventInfo, error) {
 		log.Info().Msgf("PR %s#%d retargeted from %s to %s; treating as actionable",
 			prEvent.Repo.GetFullName(), *prEvent.Number, oldBaseRef, *prEvent.PullRequest.Base.Ref)
 	}
+	if baseRef != *prEvent.PullRequest.Base.Ref {
+		log.Info().Msgf("PR %s#%d is in a stack; using the stack's base %s instead of %s",
+			prEvent.Repo.GetFullName(), *prEvent.Number, baseRef, *prEvent.PullRequest.Base.Ref)
+	}
 	prInfo.Ignore = false
 	prInfo.Sha = *prEvent.PullRequest.Head.SHA
 	prInfo.RepoDefaultRef = *prEvent.Repo.DefaultBranch
-	prInfo.BaseRef = *prEvent.PullRequest.Base.Ref
+	prInfo.BaseRef = baseRef
 	prInfo.ChangeRef = *prEvent.PullRequest.Head.Ref
 	log.Debug().Msgf("Returning EventInfo: %+v", prInfo)
 	return prInfo, prInfo.Validate()

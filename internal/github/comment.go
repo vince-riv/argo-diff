@@ -203,8 +203,19 @@ func changeRequestFromPull(pr *github.PullRequest, prNum int) scm.ChangeRequest 
 		Number:  prNum,
 		HeadSHA: pr.GetHead().GetSHA(),
 		HeadRef: pr.GetHead().GetRef(),
-		BaseRef: pr.GetBase().GetRef(),
+		BaseRef: effectiveBaseRef(pr),
 	}
+}
+
+// effectiveBaseRef returns the branch a pull request will finally land on. For a
+// member of a GitHub stack that is the stack's base (eg: main), not the parent
+// PR's branch that the pull request itself targets. A pull request outside a
+// stack has no stack object, so its own base is returned, whatever branch it is.
+func effectiveBaseRef(pr *github.PullRequest) string {
+	if ref := pr.GetStack().GetBase().GetRef(); ref != "" {
+		return ref
+	}
+	return pr.GetBase().GetRef()
 }
 
 // Returns list of files in a pull request

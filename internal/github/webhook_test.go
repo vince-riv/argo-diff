@@ -1,9 +1,12 @@
 package github
 
 import (
+	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/google/go-github/v93/github"
 
 	"github.com/vince-riv/argo-diff/internal/scm"
 	"github.com/vince-riv/argo-diff/internal/webhook"
@@ -153,5 +156,74 @@ func TestWebhookHandler(t *testing.T) {
 	evt, err = h.Parse(headers, payload)
 	if err != nil || evt.Kind != scm.WebhookChange || !evt.Info.Refresh || evt.Info.Provider != "github" {
 		t.Errorf("Parse(issue_comment argo diff) = %+v, %v; want a github refresh", evt, err)
+	}
+}
+
+// stackedPayload derives a pull_request payload from the synchronize fixture: the given action and
+// PR base, plus a pull_request.stack object when stackBase is not empty.
+func stackedPayload(t *testing.T, action, base, stackBase string) []byte {
+	t.Helper()
+	payload, _, err := readFileToByteArray(payloadPrSync)
+	if err != nil {
+		t.Fatalf("Failed to read %s: %v", payloadPrSync, err)
+	}
+	var evt map[string]any
+	if err := json.Unmarshal(payload, &evt); err != nil {
+		t.Fatal(err)
+	}
+	evt["action"] = action
+	pr := evt["pull_request"].(map[string]any)
+	pr["base"].(map[string]any)["ref"] = base
+	pr["stack"] = nil
+	if stackBase != "" {
+		pr["stack"] = map[string]any{
+			"id": 1, "number": 4, "position": 2, "size": 2,
+			"base": map[string]any{"ref": stackBase, "sha": "762466c0ad1c0ad4f91929a38152199ef9523037"},
+		}
+	}
+	out, err := json.Marshal(evt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func TestPullRequestStack(t *testing.T) {
+	tests := []struct {
+		name, action, base, stackBase string
+		wantIgnore                    bool
+		wantBaseRef                   string
+	}{
+		{"upper PR added to stack", "stacked", "parent", "main", false, "main"},
+		{"upper PR synchronized", "synchronize", "parent", "main", false, "main"},
+		{"upper PR opened in stack", "opened", "parent", "main", false, "main"},
+		{"stack on a non-default branch", "stacked", "parent", "release", false, "release"},
+		{"bottom PR added to stack", "stacked", "main", "main", true, ""},
+		{"stacked without stack object", "stacked", "parent", "", true, ""},
+		{"upper PR closed", "closed", "parent", "main", true, ""},
+		{"non-default base outside a stack", "synchronize", "parent", "", false, "parent"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := ProcessPullRequest(stackedPayload(t, tt.action, tt.base, tt.stackBase))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Ignore != tt.wantIgnore || got.BaseRef != tt.wantBaseRef {
+				t.Errorf("got Ignore=%t BaseRef=%q, want Ignore=%t BaseRef=%q", got.Ignore, got.BaseRef, tt.wantIgnore, tt.wantBaseRef)
+			}
+		})
+	}
+}
+
+// A refresh (an "argo diff" comment, or GitHub Actions) resolves the base from the API instead.
+func TestChangeRequestFromPullStack(t *testing.T) {
+	pr := &github.PullRequest{Base: &github.PullRequestBranch{Ref: new("parent")}}
+	if got := changeRequestFromPull(pr, 2).BaseRef; got != "parent" {
+		t.Errorf("outside a stack: BaseRef = %q, want parent", got)
+	}
+	pr.Stack = &github.PullRequestStack{Base: &github.PullRequestStackBase{Ref: "main"}}
+	if got := changeRequestFromPull(pr, 2).BaseRef; got != "main" {
+		t.Errorf("in a stack: BaseRef = %q, want main", got)
 	}
 }

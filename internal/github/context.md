@@ -98,6 +98,14 @@ anything else → `scm.WebhookIgnored`. Parsed events get `EventInfo.Provider = 
   title/body edit, which also sends `edited` but leaves `changes.base` empty. That check reads the
   field through nil-safe generated getters inline, so it needs no extra nil checks. Every other
   field is read through raw pointer dereferences — a malformed payload panics rather than erroring.
+- **Stacked PRs.** `effectiveBaseRef()` (`comment.go`) sets `BaseRef` to `pull_request.stack.base.ref`
+  when GitHub reports a stack, for both webhook payloads and `GetPullRequest()` (refreshes, Actions).
+  So an upper PR matches applications that track the stack's base. A PR that targets a non-default
+  branch outside a stack has no `stack` object and keeps its own base, so `argocd.checkSource()`
+  still filters it.
+- `ProcessPullRequest()` also acts on `stacked` (PR added to a stack), because a PR usually joins its
+  stack after `opened`. GitHub sends it for every PR in the stack; it is ignored for a PR that
+  already targets the stack's base, whose diff would not change.
 - `ProcessComment()` handles `issue_comment`: action must be `created`, the issue must be a PR
   (`PullRequestLinks != nil`), and the body must satisfy `comment.IsRefreshComment()` (`argo diff` /
   `argo-diff` by default, overridable via `ARGO_DIFF_REFRESH_COMMENT_KEYWORDS`, optionally suffixed
@@ -123,7 +131,8 @@ Webhook payload fixtures live in `github_testdata/webhook/`. They are real captu
 `payload-pr-edited-base.json` and `payload-pr-edited-title.json` are **derived**, not captured —
 copies of `payload-pr-sync.json` with `action` changed to `edited`, the sync-only `before`/`after`
 keys removed, and a `changes` block added (base retarget vs. title-only) to exercise the base-retarget
-check. `webhook_test.go` asserts which of them are ignored vs. actionable; `signature_test.go` covers
+check. The stacked PR tests derive their payloads from `payload-pr-sync.json` in code
+(`stackedPayload()`). `webhook_test.go` asserts which of them are ignored vs. actionable; `signature_test.go` covers
 the bad-length, bad-prefix, and valid cases.
 `TestWebhookHandler` covers `Verify()`/`Parse()` end to end.
 
