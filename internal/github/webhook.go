@@ -113,6 +113,7 @@ func ProcessPullRequest(payload []byte) (webhook.EventInfo, error) {
 		log.Info().Msgf("PR %s#%d is in a stack; using the stack's base %s instead of %s",
 			prEvent.Repo.GetFullName(), *prEvent.Number, baseRef, *prEvent.PullRequest.Base.Ref)
 	}
+	log.Info().Msgf("Accepted %s action for PR %s#%d", action, prEvent.Repo.GetFullName(), *prEvent.Number)
 	prInfo.Ignore = false
 	prInfo.Sha = *prEvent.PullRequest.Head.SHA
 	prInfo.RepoDefaultRef = *prEvent.Repo.DefaultBranch

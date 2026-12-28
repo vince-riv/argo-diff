@@ -11,6 +11,7 @@ webhook support to come).
 | `provider.go` | `Provider` interface, `DefaultProvider`, the registry (`Register`, `Lookup`, `Providers`) |
 | `webhook.go` | `WebhookHandler` interface, `WebhookEvent`, `WebhookKind` |
 | `comment.go` | `Comment`, the `Commenter` primitive interface, `ExistingComments()`, `PostComments()` |
+| `run.go` | `Run`: coordinates the comments of overlapping runs for one change request |
 
 ## Types
 
@@ -68,6 +69,14 @@ primitives. In order:
 4. **Outdate leftovers.** Remaining earlier comments are overwritten with
    `[Outdated argo-diff content]` + the marker rather than deleted, so a later run can reuse them.
    An error here is logged and skipped. An empty body list therefore clears every earlier comment.
+
+**Overlapping runs.** The webhook server processes events concurrently, and two for one change
+request can arrive seconds apart. `ProcessCodeChange()` therefore calls `StartRun()` first and posts
+through `Run.PostComments()`, which lets one run post at a time (so the second edits the first one's
+comment instead of creating a duplicate) and skips a run when one that started later has already
+posted. A run that posts nothing because its sha is not HEAD does not count as posted. This covers
+comments only, not commit statuses, and only within one process: several replicas, or separate
+GitHub Actions runs, can still race.
 
 `ListComments()` must return every page, oldest first, and leave out system comments (GitLab system
 notes). Never compare comment bodies for equality — GitLab trims a trailing newline on save; match

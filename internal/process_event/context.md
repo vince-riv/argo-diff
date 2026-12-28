@@ -88,8 +88,10 @@ into an exit code.
 - An app with a `NoticeStr` but no changed resources cannot happen today (`processTopLevelApp()`
   returns first), but the `else if` logs a warning rather than dropping the advisory in silence,
   since that invariant lives in another package.
-- No changes, no warnings, and nothing skipped → `scm.PostComments()` is called with an **empty**
+- No changes, no warnings, and nothing skipped → `Run.PostComments()` is called with an **empty**
   body list, which clears out any stale argo-diff comments.
+- Comments go through `scm.Run` (`scm.StartRun()` right after the PR-only guard), so overlapping runs
+  for one PR don't create duplicates. See `internal/scm/context.md`.
 - `ARGO_DIFF_REQUIRE_APP_MATCH`'s no-match case returns before any status or comment call —
   not even the empty-body "clear stale comments" call above. So a PR that previously matched (and
   got a diff comment) and later stops matching keeps its stale comment under this flag.
