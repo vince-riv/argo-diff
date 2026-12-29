@@ -1,0 +1,52 @@
+---
+suite: custom labels tests
+templates:
+  - configmap.yaml
+  - deployment.yaml
+  - ingress.yaml
+  - pdb.yaml
+  - secret.yaml
+  - service.yaml
+  - serviceaccount.yaml
+set:
+  ingress.enabled: true
+  podDisruptionBudget.enabled: true
+capabilities:
+  apiVersions:
+    - networking.k8s.io/v1
+tests:
+  - it: renders one custom label on every resource
+    set:
+      labels:
+        team: platform
+    asserts:
+      - isSubset:
+          path: metadata.labels
+          content:
+            app.kubernetes.io/managed-by: Helm
+            team: platform
+      - isSubset:
+          path: spec.template.metadata.labels
+          content:
+            app.kubernetes.io/managed-by: Helm
+            team: platform
+        template: deployment.yaml
+  - it: renders several custom labels on every resource
+    set:
+      labels:
+        example.com/cost-center: "1234"
+        team: platform
+    asserts:
+      - isSubset:
+          path: metadata.labels
+          content:
+            app.kubernetes.io/managed-by: Helm
+            example.com/cost-center: "1234"
+            team: platform
+      - isSubset:
+          path: spec.template.metadata.labels
+          content:
+            app.kubernetes.io/managed-by: Helm
+            example.com/cost-center: "1234"
+            team: platform
+        template: deployment.yaml
