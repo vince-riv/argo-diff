@@ -171,28 +171,23 @@ func argocdCmdFromEnv() string {
 	return "argocd"
 }
 
-// redactedEnvVars are env vars logTraceCommandEnv never prints the full value of.
-// The child inherits argo-diff's whole environment, so every credential argo-diff reads belongs here.
-// ARGOCD_OPTS and ARGOCD_APP_DIFF_OPTS can carry credentials (eg: --header).
-var redactedEnvVars = []string{
-	"ARGOCD_AUTH_TOKEN",
-	"ARGOCD_OPTS",
-	"ARGOCD_APP_DIFF_OPTS",
-	"GITHUB_TOKEN",
-	"GITHUB_PERSONAL_ACCESS_TOKEN",
-	"GITHUB_APP_PRIVATE_KEY",
-	"GITHUB_WEBHOOK_SECRET",
-	"GITLAB_TOKEN",
-}
+// loggableEnvVars are env vars argo-diff does not read itself, but whose values are safe to log and
+// useful when debugging the argocd CLI.
+var loggableEnvVars = []string{"HOME", "KUBECTL_EXTERNAL_DIFF", "NO_PROXY", "PATH", "no_proxy"}
 
-// function that uses log.Trace to log all environment variables for debugging, with redactedEnvVars' values redacted
+// logTraceCommandEnv logs the environment of cmd at trace level. The child inherits argo-diff's whole
+// environment, which can hold credentials argo-diff knows nothing about (eg: HTTPS_PROXY, CI tokens),
+// so a value is logged in full only when its name is known to be safe.
 func logTraceCommandEnv(cmd *exec.Cmd) {
 	for _, envVar := range cmd.Env {
 		name, value, _ := strings.Cut(envVar, "=")
-		if slices.Contains(redactedEnvVars, name) {
+		switch {
+		case slices.Contains(config.SensitiveEnvVars, name):
 			log.Trace().Msgf("%s=%s", name, config.RedactValue(value))
-		} else {
+		case slices.Contains(config.NonSensitiveEnvVars, name), slices.Contains(loggableEnvVars, name):
 			log.Trace().Msg(envVar)
+		default:
+			log.Trace().Msgf("%s=[NOT LOGGED]", name)
 		}
 	}
 }
