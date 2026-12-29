@@ -144,7 +144,7 @@ otherwise collide and diff the wrong one.
 
 Each wave runs to completion (all its goroutines finish) before the next starts, so at most
 `maxWorkers()` (`ARGO_DIFF_MAX_WORKERS`, default `4`, capped at `32`) `argocd` CLI calls are ever in
-flight at once, system-wide — see `concurrency.go`. Each wave's results are written into a
+flight at once for one event — see `concurrency.go`. Overlapping events each get their own limit. Each wave's results are written into a
 pre-sized, index-addressed slice (one slot per app/job) so the merge back into `appResList` is
 deterministic regardless of which worker finishes first. Wave 2 (nested apps) itself runs as one
 flattened, pool-bounded batch across every parent rather than per-parent — but each `nestedJob`

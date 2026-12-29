@@ -11,6 +11,7 @@ Kubernetes manifests when those manifests are delivered via [ArgoCD](https://arg
   - [Why argo-diff?](#why-argo-diff)
   - [Screenshots](#screenshots)
 - [Deploying as a Webhook receiver](#deploying-as-a-webhook-receiver)
+  - [Replicas and sizing](#replicas-and-sizing)
 - [GitHub Actions](#github-actions)
 - [Configuration](#configuration)
   - [Folding ignorable diffs](#folding-ignorable-diffs)
@@ -153,6 +154,53 @@ generated above. Enable these event types:
 After the webhook is activated, argo-diff should receive and verify the ping event, confirming
 connectivity from GitHub to argo-diff.
 
+### Replicas and sizing
+
+**Run a single replica** (the default). Argo-diff coordinates overlapping events for one pull request
+in memory, so replicas don't know about each other's runs. With more than one, two events that arrive
+close together can land on different replicas, and then:
+
+- **The pull request can get duplicate argo-diff comments.** The next run that posts edits one and marks
+  the others as outdated.
+- An older result can overwrite a newer one.
+- The same commit can be diffed twice at once, which adds load on ArgoCD.
+
+A rolling update briefly runs two pods, so the same can happen during an upgrade.
+
+One replica handles events concurrently, so scale it up rather than out. For an ArgoCD instance with
+many applications, size these:
+
+**Memory.** Every pull request event loads the full list of ArgoCD applications, even when none of them
+match. Allow about 10 times the size of that list, plus 40 MB, for each event handled at the same time.
+To get the size of the list in bytes, run this as the argo-diff user:
+
+```bash
+argocd app list -o json | wc -c
+```
+
+| Applications | List size | Peak memory, 1 event | Peak memory, 4 events at once |
+| ------------ | --------- | -------------------- | ----------------------------- |
+| 500          | 5 MB      | 90 MB                | 270 MB                        |
+| 2,000        | 18 MB     | 240 MB               | 820 MB                        |
+| 5,000        | 46 MB     | 480 MB               | 1,660 MB                      |
+
+These are measurements of the list step only, with generated applications of 30 resources each. Your
+applications may be larger, so go by the list size rather than the count. Diffing then runs up to
+`ARGO_DIFF_MAX_WORKERS` `argocd` processes per event, at 30 MB or more each. Leave headroom: nothing caps
+the number of events handled at once, and if the pod runs out of memory, the runs in progress are lost.
+Comment `argo diff` on a pull request to run it again.
+
+**Time.** A run has `ARGO_DIFF_TIMEOUT` minus 30 seconds to diff every matching application. Estimate
+what it needs as `matching applications / ARGO_DIFF_MAX_WORKERS * seconds per diff`. For example, 120
+applications at 5 seconds each with the default 4 workers need 150 seconds, which is all that the default
+`3m` allows.
+
+**Load on ArgoCD.** `ARGO_DIFF_MAX_WORKERS` applies to each event, so 3 events at once can run 3 times as
+many diffs. Check that the ArgoCD repo-server can keep up before you raise it.
+
+**Webhook scope.** With an organization-level webhook, pull requests in repositories that ArgoCD does not
+use also load the application list. Repository-level webhooks avoid that.
+
 ## GitHub Actions
 
 argo-diff can also run as a GitHub Action. This requires that your ArgoCD instance be reachable from the
@@ -283,7 +331,7 @@ can still be set through the chart's `deployment.env` / `deployment.envFrom` pas
 | ARGO_DIFF_CONTEXT_STR            | context_str                 | no               |          | Unique identifier of the argo-diff instance. Use when deploying multiple instances (eg: one per cluster); a brief cluster nickname is recommended. |
 | ARGO_DIFF_DISABLE_GITHUB_STACKS  | N/A                         | no               | `false`  | Set to `true` to turn off support for GitHub stacks: argo-diff then uses each pull request's own base branch, and ignores the `stacked` action. |
 | ARGO_DIFF_DISABLE_NON_GITHUB_REPO_MATCH | N/A                   | no               | `false`  | Set to `true` to disable matching ArgoCD application sources on non-`github.com` git hosts (GitHub Enterprise, AWS CodeConnections, GitLab, mirrors, etc.) by `owner/repo` path suffix; matching on `github.com` URLs is unaffected. (Strictly: matching stays on for the hosts of the change's own source control provider: `github.com` for GitHub pull requests, the host of `GITLAB_BASE_URL` for GitLab merge requests.) With both GitHub and GitLab enabled, set this to `true` if you mirror repositories under the same `owner/repo` path on both hosts; otherwise a change on one host also matches applications sourced from the mirror. |
-| ARGO_DIFF_MAX_WORKERS            | max_workers                 | no               | `4`      | Max number of ArgoCD applications diffed concurrently (capped at 32). Raising this speeds up runs that match many applications, at the cost of more concurrent load on the ArgoCD repo-server; pair a higher value with a longer `ARGO_DIFF_TIMEOUT` if the repo-server is slow under that load. |
+| ARGO_DIFF_MAX_WORKERS            | max_workers                 | no               | `4`      | Max number of ArgoCD applications diffed concurrently for each event (capped at 32). Raising this speeds up runs that match many applications, at the cost of more concurrent load on the ArgoCD repo-server; pair a higher value with a longer `ARGO_DIFF_TIMEOUT` if the repo-server is slow under that load. See [Replicas and sizing](#replicas-and-sizing). |
 | ARGO_DIFF_REFRESH_COMMENT_KEYWORDS | N/A                       | no               | `argo diff,argo-diff` | Comma-separated list of PR comments (case-insensitive, trimmed) that re-trigger argo-diff, replacing the default keywords. Each keyword also matches with a trailing `ARGO_DIFF_CONTEXT_STR` suffix (eg: `argo diff prod`). Only takes effect when deployed as a webhook service — GitHub Actions mode doesn't process `issue_comment` events. |
 | ARGO_DIFF_REQUIRE_APP_MATCH  | N/A                         | no               | `false`  | Set to `true` to check for a matching ArgoCD application *before* posting anything to GitHub, and stay completely silent (no commit status, no comment) when nothing matches, instead of posting a `pending` status up front followed by an unconditional `success`. Mainly useful when deployed as a webhook server installed org-wide: without it, every PR in every repo the GitHub App can see gets an argo-diff commit status, even repos ArgoCD doesn't track, which tends to confuse people. The match check itself is cheap (one `argocd app list` call plus local filtering, no `argocd app diff` calls), but it does mean one extra `argocd app list` call on PRs that do match, and it skips clearing a stale prior comment if a later push makes a previously-matching PR stop matching. Has no effect in GitHub Actions mode — it skips commit statuses already and only runs in repos the action was added to, so there is no chatter to suppress; argo-diff logs a warning if the flag is set there. |
 | ARGO_DIFF_SCM_PROVIDERS          | N/A                         | no               | `github` | Comma-separated list of the source control providers argo-diff runs for: `github`, `gitlab` (eg: `gitlab`, or `github,gitlab` for both). Case-insensitive. Each provider listed needs its credentials; a provider not listed is ignored even when its credentials are set. An unknown name stops argo-diff at startup. |
