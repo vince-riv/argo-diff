@@ -53,7 +53,7 @@ paths.
   `execArgoCdCli` and put into `diffApplication()`'s error text. Headers belong in `ARGOCD_OPTS`,
   which is never logged in full: `logTraceCommandEnv()` redacts it, `ARGOCD_APP_DIFF_OPTS`, and every
   credential env var argo-diff reads (`redactedEnvVars`; add new ones there) when it logs the child's
-  environment at trace level. `redactValue()` keeps the first 2 and last 1 characters, and nothing of a
+  environment at trace level. `config.RedactValue()` keeps the first 2 and last 1 characters, and nothing of a
   value shorter than 12. For the same reason, no `parseAppDiffOpts()` error quotes the env value or
   any of its tokens.
 

@@ -12,6 +12,7 @@ env var (most packages still read their own directly in `init()`, see each packa
 | `collapse.go` | `ARGO_DIFF_COMMENT_COLLAPSE` parsing: `CommentCollapseMode()` and the `CollapseAuto`/`CollapseExpanded`/`CollapseCollapsed` constants; `ARGO_DIFF_COMMENT_COLLAPSE_IGNORABLE`: `CollapseIgnorableActive()` |
 | `providers.go` | `ARGO_DIFF_SCM_PROVIDERS` parsing: `ScmProviders()` |
 | `notice.go` | `ARGO_DIFF_COMMENT_NOTICE` plus the in-process notice channel: `Notices()`, `AddNotice()` |
+| `redact.go` | `RedactValue()`: how a secret is shown in logs, for `internal/argocd` and `internal/server` |
 
 ## `ARGO_DIFF_BYPASS_CONNECTIVITY_CHECKS`
 

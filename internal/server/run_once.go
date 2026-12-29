@@ -8,13 +8,14 @@ import (
 	"sync"
 
 	"github.com/rs/zerolog/log"
+	"github.com/vince-riv/argo-diff/internal/config"
 	"github.com/vince-riv/argo-diff/internal/process_event"
 	"github.com/vince-riv/argo-diff/internal/scm"
 	"github.com/vince-riv/argo-diff/internal/webhook"
 )
 
 // redactEnvValue returns a redacted version of an environment variable value.
-// For sensitive values, it shows only the first 3 characters followed by "***".
+// Sensitive values go through config.RedactValue().
 // Returns "<not set>" if the variable is not set.
 func redactEnvValue(key string, isSensitive bool) string {
 	value := os.Getenv(key)
@@ -24,20 +25,19 @@ func redactEnvValue(key string, isSensitive bool) string {
 	if !isSensitive {
 		return value
 	}
-	if len(value) <= 3 {
-		return "***"
-	}
-	return value[:3] + "***"
+	return config.RedactValue(value)
 }
 
 // logEnvironmentVariables logs all relevant environment variables for debugging,
-// redacting sensitive values to show only the first 3 characters.
+// redacting sensitive values.
 func logEnvironmentVariables() {
 	log.Debug().Msg("=== Environment Variables ===")
 
-	// Sensitive variables - show only first 3 chars
+	// Sensitive variables - redacted. The OPTS variables can carry credentials (eg: --header)
 	sensitiveVars := []string{
 		"ARGOCD_AUTH_TOKEN",
+		"ARGOCD_OPTS",
+		"ARGOCD_APP_DIFF_OPTS",
 		"GITHUB_WEBHOOK_SECRET",
 		"GITHUB_PERSONAL_ACCESS_TOKEN",
 		"GITHUB_TOKEN",
@@ -57,6 +57,7 @@ func logEnvironmentVariables() {
 		"ARGOCD_GRPC_WEB",
 		"ARGOCD_GRPC_WEB_ROOT_PATH",
 		"ARGOCD_CLI_CMD_NAME",
+		"ARGOCD_APP_DIFF_SERVER_SIDE_DIFF",
 		"GITHUB_APP_ID",
 		"GITHUB_APP_INSTALLATION_ID",
 		"APP_ENV",
@@ -89,6 +90,10 @@ func logEnvironmentVariables() {
 		"ARGO_DIFF_BYPASS_CONNECTIVITY_CHECKS",
 		"ARGO_DIFF_SCM_PROVIDERS",
 		"ARGO_DIFF_DISABLE_GITHUB_STACKS",
+		"ARGO_DIFF_DISABLE_NON_GITHUB_REPO_MATCH",
+		"ARGO_DIFF_REFRESH_COMMENT_KEYWORDS",
+		"ARGO_DIFF_REQUIRE_APP_MATCH",
+		"ARGO_DIFF_SKIP_REF_CHECK",
 		"COMMENT_LINE_MAX_CHARS",
 	}
 	for _, key := range nonSensitiveVars {

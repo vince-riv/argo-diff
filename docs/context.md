@@ -23,9 +23,5 @@ the Helm chart. Not applied by any test or workflow — purely illustrative, but
 | `traefik_ingressroute.yaml` | Traefik `IngressRoute` exposing `/webhook` |
 | `gen-env-secret.sh` | Prompts for the secrets and pipes `kubectl create secret --dry-run` into `kubeseal --merge-into env-secret.yaml` |
 
-Known quirk: in `gen-env-secret.sh` the guard conditions for the PAT and the webhook secret are
-swapped (the `$webhook_secret` branch adds `GITHUB_PERSONAL_ACCESS_TOKEN` and the `$api_token`
-branch adds `GITHUB_WEBHOOK_SECRET`). Harmless when both are supplied; wrong when only one is.
-
 When a configuration option changes, this directory is one of the surfaces that needs updating —
 along with `README.md`, `action.yml`, and `charts/argo-diff/`.
