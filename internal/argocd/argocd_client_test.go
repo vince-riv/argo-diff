@@ -793,22 +793,6 @@ func TestDiffApplicationAppDiffOpts(t *testing.T) {
 	})
 }
 
-func TestRedactValue(t *testing.T) {
-	for in, want := range map[string]string{
-		"ABC_SOMETHING_XYZ":              "AB[REDACTED]Z",
-		"ABC_SOMETHING_XYZ\n":            "AB[REDACTED]Z",
-		"123456789012":                   "12[REDACTED]2",
-		"12345678901":                    "[REDACTED]", // too short to show any of it
-		"abc":                            "[REDACTED]",
-		"":                               "[REDACTED]",
-		"\u00e9\u00e8-multi-byte-\u00ea": "\u00e9\u00e8[REDACTED]\u00ea",
-	} {
-		if got := redactValue(in); got != want {
-			t.Errorf("redactValue(%q) = %q, want %q", in, got, want)
-		}
-	}
-}
-
 func TestLogTraceCommandEnvRedacts(t *testing.T) {
 	origLogger, origLevel := log.Logger, zerolog.GlobalLevel()
 	t.Cleanup(func() { log.Logger = origLogger; zerolog.SetGlobalLevel(origLevel) })

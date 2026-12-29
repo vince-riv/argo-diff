@@ -185,27 +185,12 @@ var redactedEnvVars = []string{
 	"GITLAB_TOKEN",
 }
 
-// minPartialRedactLen is the shortest value redactValue shows any characters of.
-const minPartialRedactLen = 12
-
-// redactValue keeps the first 2 and last 1 characters of a secret, so an operator can tell which
-// value is in use: "ABC_SOMETHING_XYZ" becomes "AB[REDACTED]Z". A shorter value is redacted whole,
-// since three characters would be too much of it. Surrounding whitespace (eg: the newline that ends a
-// PEM key) is ignored.
-func redactValue(value string) string {
-	r := []rune(strings.TrimSpace(value))
-	if len(r) < minPartialRedactLen {
-		return "[REDACTED]"
-	}
-	return string(r[:2]) + "[REDACTED]" + string(r[len(r)-1:])
-}
-
 // function that uses log.Trace to log all environment variables for debugging, with redactedEnvVars' values redacted
 func logTraceCommandEnv(cmd *exec.Cmd) {
 	for _, envVar := range cmd.Env {
 		name, value, _ := strings.Cut(envVar, "=")
 		if slices.Contains(redactedEnvVars, name) {
-			log.Trace().Msgf("%s=%s", name, redactValue(value))
+			log.Trace().Msgf("%s=%s", name, config.RedactValue(value))
 		} else {
 			log.Trace().Msg(envVar)
 		}

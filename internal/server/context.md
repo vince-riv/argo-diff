@@ -50,8 +50,8 @@ left to report it to.
 - **`ProcessCI()` passes `devMode=true`.** That is not a bug: dev mode's only remaining effect at
   that point is dry-running commit statuses, which `github.Status()` (via `Provider.SetStatus()`)
   already skips under Actions. Comments are still posted.
-- `logEnvironmentVariables()` dumps configuration at debug level, redacting the sensitive vars to
-  their first three characters. **Add new env vars to one of its two lists** when you introduce
+- `logEnvironmentVariables()` dumps configuration at debug level, redacting the sensitive vars
+  with `config.RedactValue()`. **Add new env vars to one of its two lists** when you introduce
   them.
 
 ## Tests
@@ -59,3 +59,5 @@ left to report it to.
 `http_server_test.go` drives `webhookHandler()` with a stub provider whose `WebhookHandler` returns
 canned results, and checks each response code and body above. The logic the handlers call is
 tested in `github/`, `argocd/`, `scm/` and `process_event/`.
+
+`run_once_test.go` checks what `logEnvironmentVariables()` redacts.

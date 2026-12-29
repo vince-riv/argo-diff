@@ -15,10 +15,10 @@ if [[ -n $argo_token ]]; then
     secret_args+=("--from-literal=ARGOCD_AUTH_TOKEN=${argo_token}")
 fi
 if [[ -n $webhook_secret ]]; then
-    secret_args+=("--from-literal=GITHUB_PERSONAL_ACCESS_TOKEN=${api_token}")
+    secret_args+=("--from-literal=GITHUB_WEBHOOK_SECRET=${webhook_secret}")
 fi
 if [[ -n $api_token ]]; then
-    secret_args+=("--from-literal=GITHUB_WEBHOOK_SECRET=${webhook_secret}")
+    secret_args+=("--from-literal=GITHUB_PERSONAL_ACCESS_TOKEN=${api_token}")
 fi
 if [[ -n $app_private_key ]]; then
     secret_args+=("--from-file=GITHUB_APP_PRIVATE_KEY=${app_private_key}")
