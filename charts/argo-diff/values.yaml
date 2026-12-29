@@ -75,7 +75,7 @@ config:
   commentIndexCount: ""
   # config.commentMaxChars -- Maximum size of a single Pull Request comment, in bytes. Defaults to (and cannot exceed) GitHub's 262144 byte limit
   commentMaxChars: ""
-  # config.maxWorkers -- Max number of ArgoCD applications diffed concurrently (capped at 32). Defaults to 4
+  # config.maxWorkers -- Max number of ArgoCD applications diffed concurrently for each event (capped at 32). Defaults to 4
   maxWorkers: ""
 
   argocd:
@@ -142,6 +142,7 @@ ingress:
 deployment:
   annotations: {}
   podAnnotations: {}
+  # deployment.replicas -- Number of argo-diff pods. Keep at 1: replicas do not coordinate, so more than one can post duplicate comments on a pull request
   replicas: 1
   revisionHistoryLimit: 5
 
@@ -191,7 +192,7 @@ deployment:
     # runAsNonRoot: true
     # runAsUser: 1000
 
-  # deployment.resources
+  # deployment.resources -- Resources of the argo-diff container. Memory use grows with the number of ArgoCD applications; see "Replicas and sizing" in the argo-diff README
   resources: {}
     # We usually recommend not to specify default resources and to leave this as a conscious
     # choice for the user. This also increases chances charts run on environments with little

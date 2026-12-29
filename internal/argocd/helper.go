@@ -358,8 +358,8 @@ func listAndMatchApplications(ctx context.Context, eventInfo webhook.EventInfo) 
 // apps, then their nested app-of-apps children, then multi-source apps),
 // each capped at maxWorkers() concurrent `argocd` CLI calls. Each wave runs
 // to completion before the next starts, so at most maxWorkers() diffs are
-// ever in flight system-wide. Wave 2 (nested apps) runs as one flattened,
-// pool-bounded batch across all parents rather than per-parent, but results
+// ever in flight for one event; overlapping events each get their own
+// limit. Wave 2 (nested apps) runs as one flattened, pool-bounded batch across all parents rather than per-parent, but results
 // are merged back next to their parent's entry afterward, so both
 // appResList and notDiffed still read "parent, its nested apps, next
 // parent, ..." — the same order this produced when the loop ran
