@@ -16,7 +16,7 @@ metadata:
        0 as unset. */ -}}
 {{- $indexCount := "" }}
 {{- if not (kindIs "invalid" .commentIndexCount) }}
-{{- $indexCount = toString .commentIndexCount }}
+{{- $indexCount = include "argo-diff.number" .commentIndexCount }}
 {{- end }}
 {{- /* The ignorable keys keep a boolean `false` and an empty list meaningful
        ("false" turns the rule off, "[]" means an explicit empty list), and
@@ -73,7 +73,7 @@ data:
   ARGO_DIFF_CONTEXT_STR: {{ . | quote }}
   {{- end }}
   {{- with .commentLineMaxChars }}
-  COMMENT_LINE_MAX_CHARS: {{ . | quote }}
+  COMMENT_LINE_MAX_CHARS: {{ include "argo-diff.number" . | quote }}
   {{- end }}
   {{- with .commentNotice }}
   ARGO_DIFF_COMMENT_NOTICE: {{ . | quote }}
@@ -82,10 +82,10 @@ data:
   ARGO_DIFF_COMMENT_COLLAPSE: {{ . | quote }}
   {{- end }}
   {{- with .commentCollapseAppCount }}
-  ARGO_DIFF_COMMENT_COLLAPSE_APP_COUNT: {{ . | quote }}
+  ARGO_DIFF_COMMENT_COLLAPSE_APP_COUNT: {{ include "argo-diff.number" . | quote }}
   {{- end }}
   {{- with .commentCollapseResourceCount }}
-  ARGO_DIFF_COMMENT_COLLAPSE_RESOURCE_COUNT: {{ . | quote }}
+  ARGO_DIFF_COMMENT_COLLAPSE_RESOURCE_COUNT: {{ include "argo-diff.number" . | quote }}
   {{- end }}
   {{- with $ignorable }}
   ARGO_DIFF_COMMENT_COLLAPSE_IGNORABLE: {{ . | quote }}
@@ -100,18 +100,16 @@ data:
   ARGO_DIFF_COMMENT_INDEX_COUNT: {{ . | quote }}
   {{- end }}
   {{- with .commentMaxChars }}
-  ARGO_DIFF_COMMENT_MAX_CHARS: {{ . | quote }}
+  ARGO_DIFF_COMMENT_MAX_CHARS: {{ include "argo-diff.number" . | quote }}
   {{- end }}
   {{- with .maxWorkers }}
-  ARGO_DIFF_MAX_WORKERS: {{ . | quote }}
+  ARGO_DIFF_MAX_WORKERS: {{ include "argo-diff.number" . | quote }}
   {{- end }}
-  {{- /* Helm reads an unquoted number in a values file as a float64, which `quote`
-         prints as 1.234567e+06 from a million up; argo-diff can't parse that. */ -}}
   {{- with .github.application.id }}
-  GITHUB_APP_ID: {{ kindIs "float64" . | ternary (int64 .) . | quote }}
+  GITHUB_APP_ID: {{ include "argo-diff.number" . | quote }}
   {{- end }}
   {{- with .github.application.installationId }}
-  GITHUB_APP_INSTALLATION_ID: {{ kindIs "float64" . | ternary (int64 .) . | quote }}
+  GITHUB_APP_INSTALLATION_ID: {{ include "argo-diff.number" . | quote }}
   {{- end }}
 {{- end }}
 {{- end }}

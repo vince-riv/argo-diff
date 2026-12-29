@@ -94,6 +94,19 @@ Secret name
 {{- end }}
 
 {{/*
+Render a numeric value as a plain number. Helm reads an unquoted number in a values file as a
+float64, which prints as 1e+06 from a million up; argo-diff can't parse that. A string, and a number
+that is not whole, render unchanged.
+*/}}
+{{- define "argo-diff.number" -}}
+{{- if and (kindIs "float64" .) (eq (toString .) (toString (floor .))) }}
+{{- int64 . }}
+{{- else }}
+{{- . }}
+{{- end }}
+{{- end }}
+
+{{/*
 Container env for the argo-diff container. deployment.env entries (name -> entry-minus-name, always
 a map) take priority over the chart's LOG_LEVEL / ARGOCD_CLI_CMD_NAME defaults (name -> plain
 scalar) via a single merge, so a same-named override replaces the default instead of duplicating
