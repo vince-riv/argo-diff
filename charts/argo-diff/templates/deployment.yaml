@@ -64,7 +64,8 @@ spec:
       {{- end }}
       containers:
         - name: argo-diff
-          command: {{ .Values.command }}
+          {{- /* a string is passed through as is: '["a","b"]' was the only multi-item form that worked before toJson */}}
+          command: {{ kindIs "string" .Values.command | ternary .Values.command (toJson .Values.command) }}
           securityContext:
             {{- toYaml .Values.deployment.securityContext | nindent 12 }}
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
