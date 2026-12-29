@@ -58,6 +58,7 @@ $ helm install my-release oci://ghcr.io/vince-riv/chart/argo-diff
 | config.maxWorkers | string | `""` | Max number of ArgoCD applications diffed concurrently (capped at 32). Defaults to 4 |
 | deployment.affinity | object | `{}` |  |
 | deployment.annotations | object | `{}` |  |
+| deployment.containerPort | int | `8080` | Port argo-diff listens on in the container; the probes and the Service target it. This does not change the port argo-diff listens on: set it only to match a `--port` in `command` |
 | deployment.env | list | `[]` | Additional environment variables for the argo-diff container. An entry with the same name as a chart-managed variable (LOG_LEVEL, ARGOCD_CLI_CMD_NAME) overrides it. Raw core/v1 EnvVar entries, so valueFrom (secretKeyRef, configMapKeyRef, fieldRef) is also supported. |
 | deployment.envFrom | list | `[]` | Additional envFrom sources for the argo-diff container, appended after the chart's own ConfigMap/Secret refs, so these win on key collisions against those two sources. This cannot override LOG_LEVEL or ARGOCD_CLI_CMD_NAME: Kubernetes always resolves envFrom before the container's env: entries, so those two always win regardless of envFrom order — use deployment.env for that. Raw core/v1 EnvFromSource entries. Note: the pod's checksum/config and checksum/secret annotations only hash the chart's own configmap.yaml/secret.yaml, so a change to a ConfigMap/Secret referenced here does not by itself trigger a rollout. |
 | deployment.livenessProbe | object | `{"httpGet":{"path":"/healthz","port":"http"},"initialDelaySeconds":2,"periodSeconds":10}` | Configuration for liveness check. (See https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/) |
@@ -99,7 +100,7 @@ $ helm install my-release oci://ghcr.io/vince-riv/chart/argo-diff
 | secret.create | bool | `true` | Have Helm create Secret from values. If disabled, a Secret named by secret.name must already exist, because the Deployment always references it |
 | secret.name | string | `""` | Override the name of the secret passed to deployment's envFrom. Defaults to the chart fullname with an `-env` suffix (eg: `my-release-argo-diff-env`). Should contain the following keys ARGOCD_AUTH_TOKEN, GITHUB_WEBHOOK_SECRET, and one of GITHUB_TOKEN, GITHUB_PERSONAL_ACCESS_TOKEN or GITHUB_APP_PRIVATE_KEY |
 | service.annotations | object | `{}` |  |
-| service.port | int | `8080` | Port the Service listens on. The container port it forwards to is fixed at 8080 |
+| service.port | int | `8080` | Port the Service listens on. It forwards to deployment.containerPort |
 | service.type | string | `"ClusterIP"` |  |
 | serviceAccount.annotations | object | `{}` |  |
 | serviceAccount.automount | bool | `true` |  |
