@@ -37,7 +37,7 @@ const CollapseIgnorableEnvVar = "ARGO_DIFF_COMMENT_COLLAPSE_IGNORABLE"
 // CollapseIgnorableActive reports whether auto mode folds ignorable resources
 // instead of applying the app/resource count thresholds: the mode is auto and
 // ARGO_DIFF_COMMENT_COLLAPSE_IGNORABLE is true (the default). Both
-// internal/github and internal/ignorable ask this one function so they can
+// internal/comment and internal/ignorable ask this one function so they can
 // never disagree. Outside auto mode the flag has no effect.
 func CollapseIgnorableActive() bool {
 	if CommentCollapseMode() != CollapseAuto {

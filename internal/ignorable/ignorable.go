@@ -1,6 +1,6 @@
 // Package ignorable decides which resource diffs are "ignorable": diffs whose
 // every changed line matches a configured regex, such as a Helm chart bump that
-// only touches version labels. internal/github renders them folded.
+// only touches version labels. internal/comment renders them folded.
 package ignorable
 
 import (

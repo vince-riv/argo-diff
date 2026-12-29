@@ -34,14 +34,14 @@ one replica percentages are left to Kubernetes; the guard does not run.
 
 Configuration split:
 
-- **ConfigMap** (`config.configMapCreate`): non-sensitive vars — `ARGOCD_SERVER_ADDR`,
+- **ConfigMap** (`config.configMapCreate`): non-sensitive vars — `ARGOCD_SERVER_ADDR`, `ARGOCD_APP_DIFF_OPTS`,
   `ARGOCD_GRPC_WEB*`, `ARGOCD_SERVER_INSECURE`, `ARGOCD_SERVER_PLAINTEXT`, `ARGOCD_UI_BASE_URL`,
   `ARGO_DIFF_COMMENT_PREAMBLE`, `ARGO_DIFF_COMMENT_NOTICE`, `ARGO_DIFF_COMMENT_COLLAPSE`,
   `ARGO_DIFF_COMMENT_COLLAPSE_APP_COUNT`, `ARGO_DIFF_COMMENT_COLLAPSE_RESOURCE_COUNT`,
   `ARGO_DIFF_COMMENT_COLLAPSE_IGNORABLE`, `ARGO_DIFF_COMMENT_COLLAPSE_IGNORABLE_REGEXES`,
   `ARGO_DIFF_COMMENT_COLLAPSE_IGNORABLE_EXCLUDE_KINDS`,
-  `ARGO_DIFF_COMMENT_INDEX_COUNT`, `ARGO_DIFF_COMMENT_MAX_CHARS`, `ARGO_DIFF_CONTEXT_STR`,
-  `COMMENT_LINE_MAX_CHARS`, `GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID`.
+  `ARGO_DIFF_COMMENT_INDEX_COUNT`, `ARGO_DIFF_COMMENT_MAX_CHARS`, `ARGO_DIFF_MAX_WORKERS`,
+  `ARGO_DIFF_CONTEXT_STR`, `COMMENT_LINE_MAX_CHARS`, `GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID`.
 
   `config.commentIndexCount` is the one key `templates/configmap.yaml` does **not** emit with a
   plain `{{- with }}`: `0` is meaningful for it ("never render the index") and `with`/`or` treat a
@@ -110,6 +110,9 @@ chart to `oci://ghcr.io/vince-riv/chart/argo-diff`.
 
 `README.md` is **generated** — never edit it by hand. It comes from `README.md.gotmpl` plus the
 `# key -- description` comments in `values.yaml`, via `helm-docs --chart-search-root=charts`.
+
+Put CLI flags in those comments in backticks. The `helm-docs` regex is greedy: a bare ` --flag` on the
+`# key --` line is taken as the separator, and the key's description silently renders blank.
 
 ### Tests
 

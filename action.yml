@@ -79,7 +79,7 @@ inputs:
     required: false
     default: ''
   comment_line_max_chars:
-    description: 'Any individual line in Pull Request comments by argo-diff longer than this are truncated.'
+    description: 'Any individual line in Pull Request comments by argo-diff longer than this are truncated. Defaults to 175'
     required: false
     default: ''
   comment_max_chars:
@@ -91,7 +91,7 @@ inputs:
     required: false
     default: ''
   comment_preamble:
-    description: 'String/markdown prefixed to comments. Keep to 150 chars or less in length'
+    description: 'String/markdown prefixed to comments. Keep to 150 chars or less in length. Defaults to the value of context_str'
     required: false
     default: ''
   context_str:
@@ -102,7 +102,7 @@ inputs:
     description: 'Bearer token for github API calls (usually secrets.GITHUB_TOKEN)'
     required: true
   log_level:
-    description: 'Log level of argo-diff'
+    description: 'Log level of argo-diff: trace, debug, info, warn, error, fatal or panic'
     required: false
     default: info
   max_workers:

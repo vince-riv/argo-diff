@@ -279,7 +279,7 @@ can still be set through the chart's `deployment.env` / `deployment.envFrom` pas
 | ARGO_DIFF_COMMENT_INDEX_COUNT    | comment_index_count         | no               | `2`      | When to render the summary index — a table of every application with its change count, sync status and health — above the diffs. `-1` always renders it, `0` never does, and any other number is the count of applications at which it starts rendering. |
 | ARGO_DIFF_COMMENT_MAX_CHARS      | comment_max_chars           | no               | `262144` | Maximum size of a single PR comment, in bytes; argo-diff splits its output across more comments to stay under it. The default is the provider's own limit and cannot be raised: `262144` on GitHub, `1048576` (1 MiB) on GitLab. Lower it for a GitHub Enterprise instance with a smaller cap. The operator preamble and argo-diff's HTML marker count against this. |
 | ARGO_DIFF_COMMENT_NOTICE         | comment_notice              | no               |          | Advisory text rendered as a note at the top of the PR comment — a deprecation warning, say, or a caveat about this environment. Separate several notices with `\|`. Rendered distinctly from argo-diff's own warnings and errors. |
-| ARGO_DIFF_COMMENT_PREAMBLE       | comment_preamble            | no               |          | String/markdown prefixed to comments. Keep to 150 chars or less. |
+| ARGO_DIFF_COMMENT_PREAMBLE       | comment_preamble            | no               |          | String/markdown prefixed to comments. Keep to 150 chars or less. When unset, the value of `ARGO_DIFF_CONTEXT_STR` is used. |
 | ARGO_DIFF_CONTEXT_STR            | context_str                 | no               |          | Unique identifier of the argo-diff instance. Use when deploying multiple instances (eg: one per cluster); a brief cluster nickname is recommended. |
 | ARGO_DIFF_DISABLE_GITHUB_STACKS  | N/A                         | no               | `false`  | Set to `true` to turn off support for GitHub stacks: argo-diff then uses each pull request's own base branch, and ignores the `stacked` action. |
 | ARGO_DIFF_DISABLE_NON_GITHUB_REPO_MATCH | N/A                   | no               | `false`  | Set to `true` to disable matching ArgoCD application sources on non-`github.com` git hosts (GitHub Enterprise, AWS CodeConnections, GitLab, mirrors, etc.) by `owner/repo` path suffix; matching on `github.com` URLs is unaffected. (Strictly: matching stays on for the hosts of the change's own source control provider: `github.com` for GitHub pull requests, the host of `GITLAB_BASE_URL` for GitLab merge requests.) With both GitHub and GitLab enabled, set this to `true` if you mirror repositories under the same `owner/repo` path on both hosts; otherwise a change on one host also matches applications sourced from the mirror. |
@@ -292,13 +292,13 @@ can still be set through the chart's `deployment.env` / `deployment.envFrom` pas
 | GITHUB_APP_ID                    | N/A                         | no               |          | GitHub Application Id (see deployment instructions). |
 | GITHUB_APP_INSTALLATION_ID       | N/A                         | no               |          | GitHub Application Installation Id (see deployment instructions). |
 | GITHUB_APP_PRIVATE_KEY           | N/A                         | no               |          | GitHub Application Private Key (see deployment instructions). |
-| GITHUB_PERSONAL_ACCESS_TOKEN     | N/A                         | no               |          | Bearer token for GitHub API calls; same as `GITHUB_TOKEN`. |
+| GITHUB_PERSONAL_ACCESS_TOKEN     | N/A                         | no               |          | Bearer token for GitHub API calls; same as `GITHUB_TOKEN`, and takes precedence when both are set. |
 | GITHUB_TOKEN                     | github_token                | yes for GHA      |          | Bearer token for GitHub API calls (in a GitHub Actions workflow, usually `secrets.GITHUB_TOKEN`). Required in GitHub Actions. |
 | GITHUB_WEBHOOK_SECRET            | N/A                         | yes for deployed |          | Shared secret for GitHub webhook validation. Required when deployed. |
 | GITLAB_BASE_URL                  | N/A                         | no               | `https://gitlab.com` | URL of the GitLab instance, eg: `https://gitlab.example.com`. Falls back to `CI_SERVER_URL`, then gitlab.com. |
 | GITLAB_CA_FILE                   | N/A                         | no               |          | Path to a PEM bundle of extra CA certificates to trust for a self-managed GitLab instance. Falls back to `CI_SERVER_TLS_CA_FILE`. |
 | GITLAB_TOKEN                     | N/A                         | yes for GitLab   |          | GitLab access token (personal, project or group access token with `api` scope). Required when `ARGO_DIFF_SCM_PROVIDERS` lists `gitlab`. `CI_JOB_TOKEN` cannot be used: it cannot write merge request notes. GitLab support is in progress: today it works with `-f` event files only (see [Running locally](#running-locally)). |
-| LOG_LEVEL                        | log_level                   | no               | `info`   | Log level of argo-diff. |
+| LOG_LEVEL                        | log_level                   | no               | `info`   | Log level of argo-diff: `trace`, `debug`, `info`, `warn`, `error`, `fatal` or `panic`. |
 | REPO_DEFAULT_REF                 | repo_default_ref            | no               |          | Default branch of the repository (eg: `main`). Only needed in GitHub Actions when `HEAD` is specified as the target revision in the ArgoCD application source. |
 
 > **Note:** When running via GitHub Actions, argo-diff uses the following environment variables set by
@@ -462,7 +462,7 @@ For a GitLab merge request, set `ARGO_DIFF_SCM_PROVIDERS=gitlab` (or `github,git
 ### Testing HTTP endpoints locally
 
 To simulate GitHub webhook requests, copy the webhook request headers and payload to
-`temp/curl-headers.txt` and `temp/curl-payload.json`, then use the `post-local.sh` script to ship them
+`temp/curl-comment-headers.txt` and `temp/curl-comment-payload.json`, then use the `post-local.sh` script to ship them
 to the local server.
 
 There is also a `/dev` endpoint that is enabled when `APP_ENV=dev`. It is handled by `devHandler()` in
