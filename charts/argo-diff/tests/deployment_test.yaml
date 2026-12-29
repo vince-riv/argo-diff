@@ -53,6 +53,19 @@ tests:
             - name: http
               containerPort: 8080
               protocol: TCP
+  - it: container port follows deployment.containerPort, not service.port
+    set:
+      command: ["/app/argo-diff", "--port", "9090"]
+      deployment.containerPort: 9090
+      service.port: 80
+    template: deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].ports
+          value:
+            - name: http
+              containerPort: 9090
+              protocol: TCP
   - it: overrides
     set:
       logLevel: debug

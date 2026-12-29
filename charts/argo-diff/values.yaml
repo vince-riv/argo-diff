@@ -145,6 +145,9 @@ deployment:
   replicas: 1
   revisionHistoryLimit: 5
 
+  # deployment.containerPort -- Port argo-diff listens on in the container; the probes and the Service target it. This does not change the port argo-diff listens on: set it only to match a `--port` in `command`
+  containerPort: 8080
+
   # deployment.strategy -- Rollout strategy for the Deployment (See https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#strategy).
   # Defaults to Kubernetes' own default (RollingUpdate, 25% maxSurge/maxUnavailable) when left empty
   strategy: {}
@@ -259,7 +262,7 @@ serviceAccount:
 service:
   annotations: {}
   type: ClusterIP
-  # service.port -- Port the Service listens on. The container port it forwards to is fixed at 8080
+  # service.port -- Port the Service listens on. It forwards to deployment.containerPort
   port: 8080
 
 podDisruptionBudget:
