@@ -793,6 +793,22 @@ func TestDiffApplicationAppDiffOpts(t *testing.T) {
 	})
 }
 
+func TestRedactValue(t *testing.T) {
+	for in, want := range map[string]string{
+		"ABC_SOMETHING_XYZ":              "AB[REDACTED]Z",
+		"ABC_SOMETHING_XYZ\n":            "AB[REDACTED]Z",
+		"123456789012":                   "12[REDACTED]2",
+		"12345678901":                    "[REDACTED]", // too short to show any of it
+		"abc":                            "[REDACTED]",
+		"":                               "[REDACTED]",
+		"\u00e9\u00e8-multi-byte-\u00ea": "\u00e9\u00e8[REDACTED]\u00ea",
+	} {
+		if got := redactValue(in); got != want {
+			t.Errorf("redactValue(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
 func TestLogTraceCommandEnvRedacts(t *testing.T) {
 	origLogger, origLevel := log.Logger, zerolog.GlobalLevel()
 	t.Cleanup(func() { log.Logger = origLogger; zerolog.SetGlobalLevel(origLevel) })
@@ -821,7 +837,7 @@ func TestLogTraceCommandEnvRedacts(t *testing.T) {
 	if strings.Contains(out, secret) || strings.Contains(out, "FAKE KEY") {
 		t.Errorf("trace log leaks a redacted value:\n%s", out)
 	}
-	for _, want := range []string{"ARGOCD_AUTH_TOKEN=REDACTED", "GITHUB_TOKEN=REDACTED", "ARGOCD_OPTS=REDACTED", "ARGOCD_APP_DIFF_OPTS=REDACTED", "GITHUB_PERSONAL_ACCESS_TOKEN=REDACTED", "GITHUB_APP_PRIVATE_KEY=REDACTED", "GITHUB_WEBHOOK_SECRET=REDACTED", "GITLAB_TOKEN=REDACTED", "ARGOCD_OPTS_EXTRA=visible", "KUBECTL_EXTERNAL_DIFF=diff -u"} {
+	for _, want := range []string{"ARGOCD_AUTH_TOKEN=s3[REDACTED]n", "GITHUB_TOKEN=s3[REDACTED]n", "ARGOCD_OPTS=--[REDACTED]'", "ARGOCD_APP_DIFF_OPTS=--[REDACTED]n", "GITHUB_PERSONAL_ACCESS_TOKEN=s3[REDACTED]n", "GITHUB_APP_PRIVATE_KEY=--[REDACTED]-", "GITHUB_WEBHOOK_SECRET=s3[REDACTED]n", "GITLAB_TOKEN=s3[REDACTED]n", "ARGOCD_OPTS_EXTRA=visible", "KUBECTL_EXTERNAL_DIFF=diff -u"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("trace log missing %q:\n%s", want, out)
 		}
