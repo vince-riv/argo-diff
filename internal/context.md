@@ -44,7 +44,7 @@ every producer: `github.ProcessPullRequest`, `github.ProcessComment`, `github.Pr
 
 - **Logging** is `github.com/rs/zerolog/log` throughout, with `Msgf` for formatting. `log.Trace()`
   carries argument dumps, `log.Debug()` filtering decisions, `log.Info()` API/CLI calls.
-  Never log `ARGOCD_AUTH_TOKEN`, GitHub tokens or `GITLAB_TOKEN` — the existing code redacts them explicitly.
+  Never log `ARGOCD_AUTH_TOKEN`, GitHub tokens, `GITHUB_APP_PRIVATE_KEY` or `GITLAB_TOKEN` — the existing code redacts them explicitly.
 - **Configuration is read in `init()`** into package-level vars. Tests therefore cannot influence
   behavior by setting env vars at test time (`t.Setenv` after package load is too late for anything
   captured in `init()`); they assign to the package vars directly instead. Functions that read env
