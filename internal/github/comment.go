@@ -72,7 +72,7 @@ func init() {
 		privKey := os.Getenv("GITHUB_APP_PRIVATE_KEY")
 		atr, err := ghinstallation.NewAppsTransport(tr, appId, []byte(privKey))
 		if err != nil {
-			log.Error().Err(err).Msgf("Failed to create jwt transport: appId %d, privKey %s...", appId, privKey[:15])
+			log.Error().Err(err).Msgf("Failed to create jwt transport: appId %d", appId)
 			return
 		}
 		itr := ghinstallation.NewFromAppsTransport(atr, installId)

@@ -66,7 +66,7 @@ func init() {
 	privKey := os.Getenv("GITHUB_APP_PRIVATE_KEY")
 	itr, err := ghinstallation.New(tr, appId, installId, []byte(privKey))
 	if err != nil {
-		log.Error().Err(err).Msgf("Failed to create github client: appId %d, installId %d, privKey %s...", appId, installId, privKey[:15])
+		log.Error().Err(err).Msgf("Failed to create github client: appId %d, installId %d", appId, installId)
 		return
 	}
 	statusClient, err = github.NewClient(github.WithHTTPClient(&http.Client{Transport: itr}))
