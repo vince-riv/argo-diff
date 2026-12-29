@@ -276,3 +276,31 @@ tests:
       - equal:
           path: data.GITHUB_APP_INSTALLATION_ID
           value: "87654321"
+  - it: unquoted numeric settings do not render in scientific notation
+    set:
+      config:
+        commentLineMaxChars: 1048576
+        commentCollapseAppCount: 1048576
+        commentCollapseResourceCount: 1048576
+        commentIndexCount: 1048576
+        commentMaxChars: 1048576
+        maxWorkers: 1048576
+    asserts:
+      - equal:
+          path: data.COMMENT_LINE_MAX_CHARS
+          value: "1048576"
+      - equal:
+          path: data.ARGO_DIFF_COMMENT_COLLAPSE_APP_COUNT
+          value: "1048576"
+      - equal:
+          path: data.ARGO_DIFF_COMMENT_COLLAPSE_RESOURCE_COUNT
+          value: "1048576"
+      - equal:
+          path: data.ARGO_DIFF_COMMENT_INDEX_COUNT
+          value: "1048576"
+      - equal:
+          path: data.ARGO_DIFF_COMMENT_MAX_CHARS
+          value: "1048576"
+      - equal:
+          path: data.ARGO_DIFF_MAX_WORKERS
+          value: "1048576"
