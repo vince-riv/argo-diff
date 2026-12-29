@@ -99,7 +99,7 @@ $ helm install my-release oci://ghcr.io/vince-riv/chart/argo-diff
 | secret.create | bool | `true` | Have Helm create Secret from values. If disabled, a Secret named by secret.name must already exist, because the Deployment always references it |
 | secret.name | string | `""` | Override the name of the secret passed to deployment's envFrom. Defaults to the chart fullname with an `-env` suffix (eg: `my-release-argo-diff-env`). Should contain the following keys ARGOCD_AUTH_TOKEN, GITHUB_WEBHOOK_SECRET, and one of GITHUB_TOKEN, GITHUB_PERSONAL_ACCESS_TOKEN or GITHUB_APP_PRIVATE_KEY |
 | service.annotations | object | `{}` |  |
-| service.port | int | `8080` |  |
+| service.port | int | `8080` | Port the Service listens on. The container port it forwards to is fixed at 8080 |
 | service.type | string | `"ClusterIP"` |  |
 | serviceAccount.annotations | object | `{}` |  |
 | serviceAccount.automount | bool | `true` |  |

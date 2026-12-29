@@ -42,6 +42,17 @@ tests:
           content:
             secretRef:
               name: argo-diff-env
+  - it: container port stays at the argo-diff listen port when service.port changes
+    set:
+      service.port: 9090
+    template: deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].ports
+          value:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
   - it: overrides
     set:
       logLevel: debug
