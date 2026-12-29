@@ -171,16 +171,41 @@ func argocdCmdFromEnv() string {
 	return "argocd"
 }
 
-// redactedEnvVars are env vars logTraceCommandEnv never prints the value of.
+// redactedEnvVars are env vars logTraceCommandEnv never prints the full value of.
+// The child inherits argo-diff's whole environment, so every credential argo-diff reads belongs here.
 // ARGOCD_OPTS and ARGOCD_APP_DIFF_OPTS can carry credentials (eg: --header).
-var redactedEnvVars = []string{"ARGOCD_AUTH_TOKEN", "GITHUB_TOKEN", "ARGOCD_OPTS", "ARGOCD_APP_DIFF_OPTS"}
+var redactedEnvVars = []string{
+	"ARGOCD_AUTH_TOKEN",
+	"ARGOCD_OPTS",
+	"ARGOCD_APP_DIFF_OPTS",
+	"GITHUB_TOKEN",
+	"GITHUB_PERSONAL_ACCESS_TOKEN",
+	"GITHUB_APP_PRIVATE_KEY",
+	"GITHUB_WEBHOOK_SECRET",
+	"GITLAB_TOKEN",
+}
+
+// minPartialRedactLen is the shortest value redactValue shows any characters of.
+const minPartialRedactLen = 12
+
+// redactValue keeps the first 2 and last 1 characters of a secret, so an operator can tell which
+// value is in use: "ABC_SOMETHING_XYZ" becomes "AB[REDACTED]Z". A shorter value is redacted whole,
+// since three characters would be too much of it. Surrounding whitespace (eg: the newline that ends a
+// PEM key) is ignored.
+func redactValue(value string) string {
+	r := []rune(strings.TrimSpace(value))
+	if len(r) < minPartialRedactLen {
+		return "[REDACTED]"
+	}
+	return string(r[:2]) + "[REDACTED]" + string(r[len(r)-1:])
+}
 
 // function that uses log.Trace to log all environment variables for debugging, with redactedEnvVars' values redacted
 func logTraceCommandEnv(cmd *exec.Cmd) {
 	for _, envVar := range cmd.Env {
-		name, _, _ := strings.Cut(envVar, "=")
+		name, value, _ := strings.Cut(envVar, "=")
 		if slices.Contains(redactedEnvVars, name) {
-			log.Trace().Msgf("%s=REDACTED", name)
+			log.Trace().Msgf("%s=%s", name, redactValue(value))
 		} else {
 			log.Trace().Msg(envVar)
 		}
