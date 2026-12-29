@@ -258,7 +258,7 @@ serviceAccount:
 service:
   annotations: {}
   type: ClusterIP
-  # service.port -- Port the Service listens on. The argo-diff container always listens on 8080
+  # service.port -- Port the Service listens on. The container port it forwards to is fixed at 8080
   port: 8080
 
 podDisruptionBudget:
