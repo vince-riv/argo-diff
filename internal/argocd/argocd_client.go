@@ -172,8 +172,18 @@ func argocdCmdFromEnv() string {
 }
 
 // redactedEnvVars are env vars logTraceCommandEnv never prints the value of.
+// The child inherits argo-diff's whole environment, so every credential argo-diff reads belongs here.
 // ARGOCD_OPTS and ARGOCD_APP_DIFF_OPTS can carry credentials (eg: --header).
-var redactedEnvVars = []string{"ARGOCD_AUTH_TOKEN", "GITHUB_TOKEN", "ARGOCD_OPTS", "ARGOCD_APP_DIFF_OPTS"}
+var redactedEnvVars = []string{
+	"ARGOCD_AUTH_TOKEN",
+	"ARGOCD_OPTS",
+	"ARGOCD_APP_DIFF_OPTS",
+	"GITHUB_TOKEN",
+	"GITHUB_PERSONAL_ACCESS_TOKEN",
+	"GITHUB_APP_PRIVATE_KEY",
+	"GITHUB_WEBHOOK_SECRET",
+	"GITLAB_TOKEN",
+}
 
 // function that uses log.Trace to log all environment variables for debugging, with redactedEnvVars' values redacted
 func logTraceCommandEnv(cmd *exec.Cmd) {

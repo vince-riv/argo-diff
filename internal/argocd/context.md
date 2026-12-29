@@ -51,8 +51,9 @@ paths.
   `app manifests`.
 - `--header`/`-H`: it can carry credentials, and the opts are logged at info level by
   `execArgoCdCli` and put into `diffApplication()`'s error text. Headers belong in `ARGOCD_OPTS`,
-  which is never logged: `logTraceCommandEnv()` redacts it, `ARGOCD_APP_DIFF_OPTS`, and the token
-  env vars (`redactedEnvVars`) when it logs the child's environment at trace level. For the same reason, no `parseAppDiffOpts()` error quotes the env value or
+  which is never logged: `logTraceCommandEnv()` redacts it, `ARGOCD_APP_DIFF_OPTS`, and every
+  credential env var argo-diff reads (`redactedEnvVars`; add new ones there) when it logs the child's
+  environment at trace level. For the same reason, no `parseAppDiffOpts()` error quotes the env value or
   any of its tokens.
 
 It also rejects positional arguments. `argocd app diff` takes exactly one (the app name), so a

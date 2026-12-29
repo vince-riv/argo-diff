@@ -807,16 +807,21 @@ func TestLogTraceCommandEnvRedacts(t *testing.T) {
 		"GITHUB_TOKEN=" + secret,
 		"ARGOCD_OPTS=--header 'Authorization: Bearer " + secret + "'",
 		"ARGOCD_APP_DIFF_OPTS=--x=" + secret,
+		"GITHUB_PERSONAL_ACCESS_TOKEN=" + secret,
+		// multi-line value: no line of it may be logged
+		"GITHUB_APP_PRIVATE_KEY=-----BEGIN FAKE KEY-----\n" + secret + "\nabc=" + secret + "\n-----END FAKE KEY-----\n",
+		"GITHUB_WEBHOOK_SECRET=" + secret,
+		"GITLAB_TOKEN=" + secret,
 		"ARGOCD_OPTS_EXTRA=visible",
 		"KUBECTL_EXTERNAL_DIFF=diff -u",
 	}
 	logTraceCommandEnv(cmd)
 
 	out := buf.String()
-	if strings.Contains(out, secret) {
+	if strings.Contains(out, secret) || strings.Contains(out, "FAKE KEY") {
 		t.Errorf("trace log leaks a redacted value:\n%s", out)
 	}
-	for _, want := range []string{"ARGOCD_AUTH_TOKEN=REDACTED", "GITHUB_TOKEN=REDACTED", "ARGOCD_OPTS=REDACTED", "ARGOCD_APP_DIFF_OPTS=REDACTED", "ARGOCD_OPTS_EXTRA=visible", "KUBECTL_EXTERNAL_DIFF=diff -u"} {
+	for _, want := range []string{"ARGOCD_AUTH_TOKEN=REDACTED", "GITHUB_TOKEN=REDACTED", "ARGOCD_OPTS=REDACTED", "ARGOCD_APP_DIFF_OPTS=REDACTED", "GITHUB_PERSONAL_ACCESS_TOKEN=REDACTED", "GITHUB_APP_PRIVATE_KEY=REDACTED", "GITHUB_WEBHOOK_SECRET=REDACTED", "GITLAB_TOKEN=REDACTED", "ARGOCD_OPTS_EXTRA=visible", "KUBECTL_EXTERNAL_DIFF=diff -u"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("trace log missing %q:\n%s", want, out)
 		}
