@@ -100,10 +100,10 @@ config:
 
   github:
     application:
-      # config.github.application.id -- GitHub Application Id. Quote it: Helm renders a large unquoted number in scientific notation, which argo-diff cannot parse.
+      # config.github.application.id -- GitHub Application Id.
       # Ignored if config.github.auth.token (or GITHUB_TOKEN / GITHUB_PERSONAL_ACCESS_TOKEN) is set
       id: ""
-      # config.github.application.installationId -- GitHub App Installation Id. Quote it, for the same reason as the Application Id.
+      # config.github.application.installationId -- GitHub App Installation Id.
       # Ignored if config.github.auth.token (or GITHUB_TOKEN / GITHUB_PERSONAL_ACCESS_TOKEN) is set
       installationId: ""
       # config.github.application.privateKey -- Value of Github application private key (contents of downloaded .pem file);

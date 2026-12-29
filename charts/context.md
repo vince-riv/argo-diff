@@ -56,6 +56,9 @@ Configuration split:
   the operator would silently get the default `true`). The two list keys render `"[]"` when set to an
   empty list (the argo-diff "explicit empty" sentinel), otherwise the regexes joined with `\n` and the
   kinds joined with `,`. The `data:` gate in `templates/configmap.yaml` tests the normalized strings.
+
+  The two GitHub App ids are converted from `float64` to `int64` before `quote`: Helm reads an unquoted
+  number in a values file as a float, and `quote` prints one of a million or more as `1.234567e+06`.
 - **Secret** (`secret.create`): `ARGOCD_AUTH_TOKEN`, `GITHUB_TOKEN`, `GITHUB_APP_PRIVATE_KEY`,
   `GITHUB_WEBHOOK_SECRET`.
 

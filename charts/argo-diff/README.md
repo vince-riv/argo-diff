@@ -50,8 +50,8 @@ $ helm install my-release oci://ghcr.io/vince-riv/chart/argo-diff
 | config.configMapCreate | bool | `true` | Have Helm create ConfigMap from values. If disabled, a ConfigMap named by config.configMapName must already exist, because the Deployment always references it |
 | config.configMapName | string | `""` | Name of ConfigMap of environment variables. Defaults to the chart fullname with an `-env` suffix (eg: `my-release-argo-diff-env`) |
 | config.contextStr | string | `""` | Unique identifier of argo-diff instance. Use when deploying multiple instances (eg: one per cluster). Recommended to be a brief cluster nickname |
-| config.github.application.id | string | `""` | GitHub Application Id. Quote it: Helm renders a large unquoted number in scientific notation, which argo-diff cannot parse. Ignored if config.github.auth.token (or GITHUB_TOKEN / GITHUB_PERSONAL_ACCESS_TOKEN) is set |
-| config.github.application.installationId | string | `""` | GitHub App Installation Id. Quote it, for the same reason as the Application Id. Ignored if config.github.auth.token (or GITHUB_TOKEN / GITHUB_PERSONAL_ACCESS_TOKEN) is set |
+| config.github.application.id | string | `""` | GitHub Application Id. Ignored if config.github.auth.token (or GITHUB_TOKEN / GITHUB_PERSONAL_ACCESS_TOKEN) is set |
+| config.github.application.installationId | string | `""` | GitHub App Installation Id. Ignored if config.github.auth.token (or GITHUB_TOKEN / GITHUB_PERSONAL_ACCESS_TOKEN) is set |
 | config.github.application.privateKey | string | `""` | Value of Github application private key (contents of downloaded .pem file); Ignored if config.github.auth.token (or GITHUB_TOKEN / GITHUB_PERSONAL_ACCESS_TOKEN) is set |
 | config.github.auth.token | string | `""` | Value of Github Personal Access Token. Populates GITHUB_TOKEN |
 | config.github.webhook.sharedSecret | string | `""` | Shared secret key for Github webhook events |

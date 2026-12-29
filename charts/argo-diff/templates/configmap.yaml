@@ -105,11 +105,13 @@ data:
   {{- with .maxWorkers }}
   ARGO_DIFF_MAX_WORKERS: {{ . | quote }}
   {{- end }}
+  {{- /* Helm reads an unquoted number in a values file as a float64, which `quote`
+         prints as 1.234567e+06 from a million up; argo-diff can't parse that. */ -}}
   {{- with .github.application.id }}
-  GITHUB_APP_ID: {{ . | quote }}
+  GITHUB_APP_ID: {{ kindIs "float64" . | ternary (int64 .) . | quote }}
   {{- end }}
   {{- with .github.application.installationId }}
-  GITHUB_APP_INSTALLATION_ID: {{ . | quote }}
+  GITHUB_APP_INSTALLATION_ID: {{ kindIs "float64" . | ternary (int64 .) . | quote }}
   {{- end }}
 {{- end }}
 {{- end }}

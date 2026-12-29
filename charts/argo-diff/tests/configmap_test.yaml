@@ -248,3 +248,31 @@ tests:
       - equal:
           path: data.GITHUB_APP_INSTALLATION_ID
           value: testing
+  - it: unquoted numeric GitHub App ids do not render in scientific notation
+    set:
+      config:
+        github:
+          application:
+            id: 1234567
+            installationId: 87654321
+    asserts:
+      - equal:
+          path: data.GITHUB_APP_ID
+          value: "1234567"
+      - equal:
+          path: data.GITHUB_APP_INSTALLATION_ID
+          value: "87654321"
+  - it: quoted GitHub App ids render unchanged
+    set:
+      config:
+        github:
+          application:
+            id: "1234567"
+            installationId: "87654321"
+    asserts:
+      - equal:
+          path: data.GITHUB_APP_ID
+          value: "1234567"
+      - equal:
+          path: data.GITHUB_APP_INSTALLATION_ID
+          value: "87654321"
