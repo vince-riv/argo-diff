@@ -42,22 +42,6 @@ tests:
           content:
             secretRef:
               name: argo-diff-env
-  - it: command list keeps each item as its own argument
-    set:
-      command: ["/app/argo-diff", "--host", "0.0.0.0", "with space, and comma"]
-    template: deployment.yaml
-    asserts:
-      - equal:
-          path: spec.template.spec.containers[0].command
-          value: ["/app/argo-diff", "--host", "0.0.0.0", "with space, and comma"]
-  - it: command given as a JSON-array string still renders as a list
-    set:
-      command: '["/app/argo-diff","--host","0.0.0.0"]'
-    template: deployment.yaml
-    asserts:
-      - equal:
-          path: spec.template.spec.containers[0].command
-          value: ["/app/argo-diff", "--host", "0.0.0.0"]
   - it: overrides
     set:
       logLevel: debug
@@ -356,3 +340,19 @@ tests:
       - equal:
           path: spec.template.spec.initContainers[0].resources.limits.memory
           value: 256Mi
+  - it: command list keeps each item as its own argument
+    set:
+      command: ["/app/argo-diff", "--host", "0.0.0.0", "with space, and comma"]
+    template: deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].command
+          value: ["/app/argo-diff", "--host", "0.0.0.0", "with space, and comma"]
+  - it: command given as a JSON-array string still renders as a list
+    set:
+      command: '["/app/argo-diff","--host","0.0.0.0"]'
+    template: deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].command
+          value: ["/app/argo-diff", "--host", "0.0.0.0"]
