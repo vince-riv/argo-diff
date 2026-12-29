@@ -14,6 +14,9 @@ optional Ingress, ServiceAccount, and — when enabled — the ConfigMap, Secret
 The Deployment consumes the ConfigMap/Secret via `envFrom` and annotates the pod with
 `checksum/config` / `checksum/secret` so a config change triggers a rollout.
 
+The container port named `http` is fixed at 8080, argo-diff's default listen port; the probes and the
+Service's `targetPort` refer to it by name. `service.port` only sets the Service's own port.
+
 `deployment.strategy` overrides the Deployment's rollout strategy; left empty (the default), the
 Deployment omits the field and Kubernetes applies its own default (RollingUpdate, 25%/25%).
 
