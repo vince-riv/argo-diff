@@ -12,6 +12,7 @@ command: ["/app/argo-diff"]
 # labels -- Common labels to apply to resources
 labels: {}
 
+# logLevel -- Log level of argo-diff: trace, debug, info, warn, error, fatal or panic. Populates LOG_LEVEL
 logLevel: info
 
 image:
@@ -41,13 +42,13 @@ argocdCli:
 imagePullSecrets: []
 
 config:
-  # config.configMapCreate -- Have Helm create ConfigMap from values. If disabled, you need to manage environment variables
+  # config.configMapCreate -- Have Helm create ConfigMap from values. If disabled, a ConfigMap named by config.configMapName must already exist, because the Deployment always references it
   configMapCreate: true
-  # config.configMapName -- Name of ConfigMap of environment variables. Defaults to release name
+  # config.configMapName -- Name of ConfigMap of environment variables. Defaults to the chart fullname with an `-env` suffix (eg: `my-release-argo-diff-env`)
   configMapName: ""
   configMapAnnotations: {}
 
-  # config.commentPreamble -- String/markdown prefixed to comments. Try to keep to 150 chars or less in length
+  # config.commentPreamble -- String/markdown prefixed to comments. Try to keep to 150 chars or less in length. Defaults to the value of contextStr
   commentPreamble: ""
   # config.contextStr -- Unique identifier of argo-diff instance. Use when deploying multiple instances (eg: one per cluster). Recommended to be a brief cluster nickname
   contextStr: ""
@@ -78,35 +79,35 @@ config:
   maxWorkers: ""
 
   argocd:
-    # config.argocd.appDiffOpts -- Extra flags appended to every `argocd app diff` command (eg: --server-side-diff-concurrency=1).
-    # Populates ARGOCD_APP_DIFF_OPTS. Flags argo-diff sets itself (including global ones such as --server), --header, flags that change the exit code or diff source, and words that are not flags are rejected at startup
+    # config.argocd.appDiffOpts -- Extra flags appended to every `argocd app diff` command (eg: `--server-side-diff-concurrency=1`).
+    # Populates ARGOCD_APP_DIFF_OPTS. Flags argo-diff sets itself (including global ones such as `--server`), `--header`, flags that change the exit code or diff source, and words that are not flags are rejected at startup
     appDiffOpts: ""
-    # config.argocd.authAoken -- REQUIRED (if secret.create): Bearer token for ArgoCD (value passed to --auth-token);
+    # config.argocd.authToken -- REQUIRED (if secret.create): Bearer token for ArgoCD (value passed to `--auth-token`);
     # Populates ARGOCD_AUTH_TOKEN
     authToken: ""
-    # config.argocd.grpcWeb -- "true" if --grpc-web is needed to pass to argocd cli
+    # config.argocd.grpcWeb -- "true" if `--grpc-web` is needed to pass to argocd cli
     grpcWeb: ""
-    # config.argocd.grpcWebRoot -- Value of --grpc-web-root-path for argocd cli, if needed
+    # config.argocd.grpcWebRoot -- Value of `--grpc-web-root-path` for argocd cli, if needed
     grpcWebRoot: ""
     # config.argocd.serverAddr -- REQUIRED: hostname and/or port of the ArgoCD server (eg: argocd.domain.tld or argocd.domain.tld:8080)
     serverAddr: ""
-    # config.argocd.serverInsecure -- "true" disable TLS verification when communicating to the ArgoCD server; sets --insecure flag for argocd cli
+    # config.argocd.serverInsecure -- "true" disable TLS verification when communicating to the ArgoCD server; sets `--insecure` flag for argocd cli
     serverInsecure: ""
-    # config.argocd.serverPlainText -- "true" disable TLS negotiation (ie: set to true when the ArgoCD server does not have TLS/SSL); sets --plaintext flag for argocd cli
+    # config.argocd.serverPlainText -- "true" disable TLS negotiation (ie: set to true when the ArgoCD server does not have TLS/SSL); sets `--plaintext` flag for argocd cli
     serverPlainText: ""
     # config.argocd.uiBaseURL -- The base URL of the ArgoCD UI. Used for link generation in comments
     uiBaseURL: ""
 
   github:
     application:
-      # config.github.application.id -- GitHub Application Id.
-      # Ignored if github.auth.token (or GITHUB_TOKEN / GITHUB_PERSONAL_ACCESS_TOKEN) is set
+      # config.github.application.id -- GitHub Application Id. Quote it: Helm renders a large unquoted number in scientific notation, which argo-diff cannot parse.
+      # Ignored if config.github.auth.token (or GITHUB_TOKEN / GITHUB_PERSONAL_ACCESS_TOKEN) is set
       id: ""
-      # config.github.application.installationId -- GitHub App Installation Id.
-      # Ignored if github.auth.token (or GITHUB_TOKEN / GITHUB_PERSONAL_ACCESS_TOKEN) is set
+      # config.github.application.installationId -- GitHub App Installation Id. Quote it, for the same reason as the Application Id.
+      # Ignored if config.github.auth.token (or GITHUB_TOKEN / GITHUB_PERSONAL_ACCESS_TOKEN) is set
       installationId: ""
       # config.github.application.privateKey -- Value of Github application private key (contents of downloaded .pem file);
-      # Ignored if github.auth.token (or GITHUB_TOKEN / GITHUB_PERSONAL_ACCESS_TOKEN) is set
+      # Ignored if config.github.auth.token (or GITHUB_TOKEN / GITHUB_PERSONAL_ACCESS_TOKEN) is set
       privateKey: ""
     auth:
       # config.github.auth.token -- Value of Github Personal Access Token. Populates GITHUB_TOKEN
@@ -116,10 +117,10 @@ config:
       sharedSecret: ""
 
 secret:
-  # secret.create -- Have Helm create Secret from values. If disabled, you need to manage sensitive environment variables
+  # secret.create -- Have Helm create Secret from values. If disabled, a Secret named by secret.name must already exist, because the Deployment always references it
   create: true
-  # secret.name -- Override the name of the secret passed to deployment's envFrom. Defaults to release name.
-  # Should contain the following keys ARGOCD_AUTH_TOKEN, GITHUB_WEBHOOK_SECRET, and GITHUB_PERSONAL_ACCESS_TOKEN/GITHUB_APP_PRIVATE_KEY
+  # secret.name -- Override the name of the secret passed to deployment's envFrom. Defaults to the chart fullname with an `-env` suffix (eg: `my-release-argo-diff-env`).
+  # Should contain the following keys ARGOCD_AUTH_TOKEN, GITHUB_WEBHOOK_SECRET, and one of GITHUB_TOKEN, GITHUB_PERSONAL_ACCESS_TOKEN or GITHUB_APP_PRIVATE_KEY
   name: ""
   annotations: {}
 

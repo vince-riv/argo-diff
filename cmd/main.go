@@ -31,7 +31,7 @@ var serverDevMode bool
 var eventFile string
 
 func init() {
-	// Load GitHub secrets from env and setup logger
+	// Set the log level from LOG_LEVEL
 	switch strings.ToLower(os.Getenv("LOG_LEVEL")) {
 	case "panic":
 		zerolog.SetGlobalLevel(zerolog.PanicLevel)

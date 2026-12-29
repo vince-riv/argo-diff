@@ -26,8 +26,5 @@ you populate `temp/argo-diff-linux-amd64` (or `-arm64`) yourself.
 Copy them out of the GitHub webhook delivery UI. Note the signature header only matters when the
 server is *not* in dev mode; with `APP_ENV=dev` validation is skipped.
 
-(`README.md` still names these `temp/curl-headers.txt` and `temp/curl-payload.json` — the script is
-the authority.)
-
 The `/dev` endpoint is usually easier for iteration: POST an `EventInfo` JSON document straight to
 `http://127.0.0.1:8080/dev`, no headers or signature needed.

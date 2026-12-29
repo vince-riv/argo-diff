@@ -27,13 +27,13 @@ $ helm install my-release oci://ghcr.io/vince-riv/chart/argo-diff
 | argocdCli.image.tag | string | `""` | Tag of the ArgoCD image to copy the argocd CLI binary from; this is how you pin the version of the argocd CLI argo-diff runs (eg: "v3.4.6", or "v3.4.6@sha256:..." to also pin the digest). When set, an initContainer copies the argocd binary out of that image into a shared emptyDir volume and argo-diff is pointed at it via ARGOCD_CLI_CMD_NAME. When empty, argo-diff uses the argocd binary baked into its own image. |
 | argocdCli.volumeSizeLimit | string | `"2Gi"` | Max size of the emptyDir volume the argocd CLI binary is copied into |
 | command[0] | string | `"/app/argo-diff"` |  |
-| config.argocd.appDiffOpts | string | `""` |  |
-| config.argocd.authToken | string | `""` |  |
-| config.argocd.grpcWeb | string | `""` |  |
-| config.argocd.grpcWebRoot | string | `""` |  |
+| config.argocd.appDiffOpts | string | `""` | Extra flags appended to every `argocd app diff` command (eg: `--server-side-diff-concurrency=1`). Populates ARGOCD_APP_DIFF_OPTS. Flags argo-diff sets itself (including global ones such as `--server`), `--header`, flags that change the exit code or diff source, and words that are not flags are rejected at startup |
+| config.argocd.authToken | string | `""` | REQUIRED (if secret.create): Bearer token for ArgoCD (value passed to `--auth-token`); Populates ARGOCD_AUTH_TOKEN |
+| config.argocd.grpcWeb | string | `""` | "true" if `--grpc-web` is needed to pass to argocd cli |
+| config.argocd.grpcWebRoot | string | `""` | Value of `--grpc-web-root-path` for argocd cli, if needed |
 | config.argocd.serverAddr | string | `""` | REQUIRED: hostname and/or port of the ArgoCD server (eg: argocd.domain.tld or argocd.domain.tld:8080) |
-| config.argocd.serverInsecure | string | `""` |  |
-| config.argocd.serverPlainText | string | `""` |  |
+| config.argocd.serverInsecure | string | `""` | "true" disable TLS verification when communicating to the ArgoCD server; sets `--insecure` flag for argocd cli |
+| config.argocd.serverPlainText | string | `""` | "true" disable TLS negotiation (ie: set to true when the ArgoCD server does not have TLS/SSL); sets `--plaintext` flag for argocd cli |
 | config.argocd.uiBaseURL | string | `""` | The base URL of the ArgoCD UI. Used for link generation in comments |
 | config.commentCollapse | string | `""` | Whether the collapsible sections in a Pull Request comment start open: "expanded" (default), "collapsed", or "auto". "auto" folds ignorable resources (see commentCollapseIgnorable), or applies the count thresholds when that is false |
 | config.commentCollapseAppCount | string | `""` | In "auto" collapse mode with commentCollapseIgnorable false, the application count above which each application's own block starts folded. Must be positive. Defaults to 3 |
@@ -45,14 +45,14 @@ $ helm install my-release oci://ghcr.io/vince-riv/chart/argo-diff
 | config.commentLineMaxChars | string | `""` | Any individual line in Pull Request comments by argo-diff longer than this are truncated. Defaults to 175 |
 | config.commentMaxChars | string | `""` | Maximum size of a single Pull Request comment, in bytes. Defaults to (and cannot exceed) GitHub's 262144 byte limit |
 | config.commentNotice | string | `""` | Advisory text rendered as a note at the top of the Pull Request comment. Separate several notices with "|" |
-| config.commentPreamble | string | `""` | String/markdown prefixed to comments. Try to keep to 150 chars or less in length |
+| config.commentPreamble | string | `""` | String/markdown prefixed to comments. Try to keep to 150 chars or less in length. Defaults to the value of contextStr |
 | config.configMapAnnotations | object | `{}` |  |
-| config.configMapCreate | bool | `true` | Have Helm create ConfigMap from values. If disabled, you need to manage environment variables |
-| config.configMapName | string | `""` | Name of ConfigMap of environment variables. Defaults to release name |
+| config.configMapCreate | bool | `true` | Have Helm create ConfigMap from values. If disabled, a ConfigMap named by config.configMapName must already exist, because the Deployment always references it |
+| config.configMapName | string | `""` | Name of ConfigMap of environment variables. Defaults to the chart fullname with an `-env` suffix (eg: `my-release-argo-diff-env`) |
 | config.contextStr | string | `""` | Unique identifier of argo-diff instance. Use when deploying multiple instances (eg: one per cluster). Recommended to be a brief cluster nickname |
-| config.github.application.id | string | `""` | GitHub Application Id. Ignored if github.auth.token (or GITHUB_TOKEN / GITHUB_PERSONAL_ACCESS_TOKEN) is set |
-| config.github.application.installationId | string | `""` | GitHub App Installation Id. Ignored if github.auth.token (or GITHUB_TOKEN / GITHUB_PERSONAL_ACCESS_TOKEN) is set |
-| config.github.application.privateKey | string | `""` | Value of Github application private key (contents of downloaded .pem file); Ignored if github.auth.token (or GITHUB_TOKEN / GITHUB_PERSONAL_ACCESS_TOKEN) is set |
+| config.github.application.id | string | `""` | GitHub Application Id. Quote it: Helm renders a large unquoted number in scientific notation, which argo-diff cannot parse. Ignored if config.github.auth.token (or GITHUB_TOKEN / GITHUB_PERSONAL_ACCESS_TOKEN) is set |
+| config.github.application.installationId | string | `""` | GitHub App Installation Id. Quote it, for the same reason as the Application Id. Ignored if config.github.auth.token (or GITHUB_TOKEN / GITHUB_PERSONAL_ACCESS_TOKEN) is set |
+| config.github.application.privateKey | string | `""` | Value of Github application private key (contents of downloaded .pem file); Ignored if config.github.auth.token (or GITHUB_TOKEN / GITHUB_PERSONAL_ACCESS_TOKEN) is set |
 | config.github.auth.token | string | `""` | Value of Github Personal Access Token. Populates GITHUB_TOKEN |
 | config.github.webhook.sharedSecret | string | `""` | Shared secret key for Github webhook events |
 | config.maxWorkers | string | `""` | Max number of ArgoCD applications diffed concurrently (capped at 32). Defaults to 4 |
@@ -87,7 +87,7 @@ $ helm install my-release oci://ghcr.io/vince-riv/chart/argo-diff
 | ingress.hosts[0].paths[0].pathType | string | `"ImplementationSpecific"` |  |
 | ingress.tls | list | `[]` |  |
 | labels | object | `{}` | Common labels to apply to resources |
-| logLevel | string | `"info"` |  |
+| logLevel | string | `"info"` | Log level of argo-diff: trace, debug, info, warn, error, fatal or panic. Populates LOG_LEVEL |
 | nameOverride | string | `""` |  |
 | namespaceOverride | string | `""` |  |
 | podDisruptionBudget.annotations | object | `{}` | Annotations to add to the PodDisruptionBudget |
@@ -96,8 +96,8 @@ $ helm install my-release oci://ghcr.io/vince-riv/chart/argo-diff
 | podDisruptionBudget.minAvailable | string | `""` | Minimum number/percentage of pods that must remain available. Mutually exclusive with maxUnavailable |
 | podDisruptionBudget.unhealthyPodEvictionPolicy | string | `""` | Eviction policy for unhealthy pods (IfHealthyBudget or AlwaysAllow). Requires Kubernetes 1.27+ |
 | secret.annotations | object | `{}` |  |
-| secret.create | bool | `true` | Have Helm create Secret from values. If disabled, you need to manage sensitive environment variables |
-| secret.name | string | `""` | Override the name of the secret passed to deployment's envFrom. Defaults to release name. Should contain the following keys ARGOCD_AUTH_TOKEN, GITHUB_WEBHOOK_SECRET, and GITHUB_PERSONAL_ACCESS_TOKEN/GITHUB_APP_PRIVATE_KEY |
+| secret.create | bool | `true` | Have Helm create Secret from values. If disabled, a Secret named by secret.name must already exist, because the Deployment always references it |
+| secret.name | string | `""` | Override the name of the secret passed to deployment's envFrom. Defaults to the chart fullname with an `-env` suffix (eg: `my-release-argo-diff-env`). Should contain the following keys ARGOCD_AUTH_TOKEN, GITHUB_WEBHOOK_SECRET, and one of GITHUB_TOKEN, GITHUB_PERSONAL_ACCESS_TOKEN or GITHUB_APP_PRIVATE_KEY |
 | service.annotations | object | `{}` |  |
 | service.port | int | `8080` |  |
 | service.type | string | `"ClusterIP"` |  |
