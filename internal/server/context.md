@@ -51,8 +51,8 @@ left to report it to.
   that point is dry-running commit statuses, which `github.Status()` (via `Provider.SetStatus()`)
   already skips under Actions. Comments are still posted.
 - `logEnvironmentVariables()` dumps configuration at debug level, redacting the sensitive vars
-  with `config.RedactValue()`. **Add new env vars to one of its two lists** when you introduce
-  them.
+  with `config.RedactValue()`. **Add new env vars to one of the two lists in
+  `internal/config/envvars.go`** when you introduce them.
 
 ## Tests
 

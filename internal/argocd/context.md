@@ -52,8 +52,9 @@ paths.
 - `--header`/`-H`: it can carry credentials, and the opts are logged at info level by
   `execArgoCdCli` and put into `diffApplication()`'s error text. Headers belong in `ARGOCD_OPTS`,
   which is never logged in full: `logTraceCommandEnv()` redacts it, `ARGOCD_APP_DIFF_OPTS`, and every
-  credential env var argo-diff reads (`redactedEnvVars`; add new ones there) when it logs the child's
-  environment at trace level. `config.RedactValue()` keeps the first 2 and last 1 characters, and nothing of a
+  credential env var argo-diff reads (`config.SensitiveEnvVars`) when it logs the child's environment at
+  trace level. It logs a value in full only for `config.NonSensitiveEnvVars` and `loggableEnvVars`, and
+  just the name of any other variable, since the inherited environment can hold unknown credentials. `config.RedactValue()` keeps the first 2 and last 1 characters, and nothing of a
   value shorter than 12. For the same reason, no `parseAppDiffOpts()` error quotes the env value or
   any of its tokens.
 

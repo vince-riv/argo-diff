@@ -812,7 +812,10 @@ func TestLogTraceCommandEnvRedacts(t *testing.T) {
 		"GITHUB_APP_PRIVATE_KEY=-----BEGIN FAKE KEY-----\n" + secret + "\nabc=" + secret + "\n-----END FAKE KEY-----\n",
 		"GITHUB_WEBHOOK_SECRET=" + secret,
 		"GITLAB_TOKEN=" + secret,
-		"ARGOCD_OPTS_EXTRA=visible",
+		// not known to argo-diff: only the name may be logged
+		"ARGOCD_OPTS_EXTRA=" + secret,
+		"HTTPS_PROXY=http://user:" + secret + "@proxy:3128",
+		"ARGOCD_SERVER_ADDR=argocd.example.com:443",
 		"KUBECTL_EXTERNAL_DIFF=diff -u",
 	}
 	logTraceCommandEnv(cmd)
@@ -821,7 +824,7 @@ func TestLogTraceCommandEnvRedacts(t *testing.T) {
 	if strings.Contains(out, secret) || strings.Contains(out, "FAKE KEY") {
 		t.Errorf("trace log leaks a redacted value:\n%s", out)
 	}
-	for _, want := range []string{"ARGOCD_AUTH_TOKEN=s3[REDACTED]n", "GITHUB_TOKEN=s3[REDACTED]n", "ARGOCD_OPTS=--[REDACTED]'", "ARGOCD_APP_DIFF_OPTS=--[REDACTED]n", "GITHUB_PERSONAL_ACCESS_TOKEN=s3[REDACTED]n", "GITHUB_APP_PRIVATE_KEY=--[REDACTED]-", "GITHUB_WEBHOOK_SECRET=s3[REDACTED]n", "GITLAB_TOKEN=s3[REDACTED]n", "ARGOCD_OPTS_EXTRA=visible", "KUBECTL_EXTERNAL_DIFF=diff -u"} {
+	for _, want := range []string{"ARGOCD_AUTH_TOKEN=s3[REDACTED]n", "GITHUB_TOKEN=s3[REDACTED]n", "ARGOCD_OPTS=--[REDACTED]'", "ARGOCD_APP_DIFF_OPTS=--[REDACTED]n", "GITHUB_PERSONAL_ACCESS_TOKEN=s3[REDACTED]n", "GITHUB_APP_PRIVATE_KEY=--[REDACTED]-", "GITHUB_WEBHOOK_SECRET=s3[REDACTED]n", "GITLAB_TOKEN=s3[REDACTED]n", "ARGOCD_OPTS_EXTRA=[NOT LOGGED]", "HTTPS_PROXY=[NOT LOGGED]", "ARGOCD_SERVER_ADDR=argocd.example.com:443", "KUBECTL_EXTERNAL_DIFF=diff -u"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("trace log missing %q:\n%s", want, out)
 		}
